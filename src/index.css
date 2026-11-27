@@ -16,6 +16,7 @@
   --sh-hat: #1b2a6b;
   --desk: color-mix(in srgb, var(--pencil) 17%, var(--paper));
   --cell: 22px;
+  --blue-btn: #1d3bb3;
   --grid-img: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='22' height='22'%3E%3Cpath d='M22 0V22M0 22H22' fill='none' stroke='%23D7E2F4' stroke-width='1'/%3E%3C/svg%3E");
   --hand: 'Caveat', 'Segoe Print', cursive;
   --print: 'Nunito', system-ui, sans-serif;
@@ -121,8 +122,8 @@ textarea {
   padding: 4px;
 }
 .lang-sticker button {
-  min-height: 40px;
-  min-width: 52px;
+  min-height: 44px;
+  min-width: 54px;
   border: 0;
   background: transparent;
   border-radius: 999px;
@@ -131,7 +132,7 @@ textarea {
   color: var(--pencil);
 }
 .lang-sticker button[aria-pressed='true'] {
-  background: var(--blue);
+  background: var(--blue-btn);
   color: #fff;
 }
 .status-badge {
@@ -204,7 +205,7 @@ textarea {
   color: #14203f;
 }
 .sticker.blue {
-  background: var(--blue);
+  background: var(--blue-btn);
   color: #fff;
 }
 :root[data-theme='dark'] .sticker.yellow {
@@ -482,6 +483,9 @@ textarea {
 }
 :root[data-theme='dark'] .tab.t-book {
   background: #1d3bb3;
+}
+:root[data-theme='dark'] {
+  --blue-btn: #2f4fd0;
 }
 
 /* ---------------------------------------------------------- left page bits */

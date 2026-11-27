@@ -97,7 +97,7 @@ export default function OwnText({ lang, name, online, llm }: { lang: Lang; name:
           </div>
           <Bubble text={bubble} />
         </div>
-        {!llm && online && <p className="note-pencil" style={{ marginTop: 20 }}>{t.ownNoKey}</p>}
+        {!llm && online && !err && <p className="note-pencil" style={{ marginTop: 20 }}>{t.ownNoKey}</p>}
         <div className="page-num">13</div>
       </div>
     </>
