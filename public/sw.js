@@ -1,10 +1,21 @@
 /* Shalabai offline: app shell + every voiced line cached on install; assets cache-first at runtime. */
-const VERSION = 'shalabai-v2'
+const VERSION = 'shalabai-v3'
 self.addEventListener('install', (e) => {
   e.waitUntil(
     (async () => {
       const c = await caches.open(VERSION)
       await c.addAll(['/', '/audio/manifest.json', '/favicon.svg'])
+      // app shell: every /assets/* the HTML references, plus the woff2 fonts the CSS references
+      try {
+        const html = await (await fetch('/', { cache: 'no-store' })).text()
+        const assets = [...new Set([...html.matchAll(/\/assets\/[^"'\s)]+/g)].map((m) => m[0]))]
+        await c.addAll(assets)
+        for (const css of assets.filter((a) => a.endsWith('.css'))) {
+          const txt = await (await fetch(css)).text()
+          const fonts = [...new Set([...txt.matchAll(/\/assets\/[^"'\s)]+\.woff2/g)].map((m) => m[0]))]
+          await c.addAll(fonts)
+        }
+      } catch (_) {}
       try {
         const m = await (await fetch('/audio/manifest.json')).json()
         const urls = Object.entries(m).flatMap(([lang, ids]) => ids.map((id) => `/audio/${lang}/${id}.mp3`))

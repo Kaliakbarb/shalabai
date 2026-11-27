@@ -26,3 +26,4 @@ shots/
 scripts/voice-tests/
 .vercel
 .env*.local
+.env*
