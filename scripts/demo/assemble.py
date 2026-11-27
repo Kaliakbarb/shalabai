@@ -16,6 +16,17 @@ frames, audio, marks = tl['frames'], tl['audio'], tl['marks']
 M = {m['name']: m['t'] / 1000 for m in marks}
 T0 = frames[0]['ts']
 END = M['end']
+CUT_END = float(os.environ.get('CUT_END', '0'))  # seconds before the last frame to stop the screen recording
+TAIL = os.environ.get('TAIL_IMG')                 # still image appended at the end (end card)
+TAIL_DUR = float(os.environ.get('TAIL_DUR', '6.5'))
+if CUT_END:
+    stop_at = frames[-1]['ts'] - CUT_END
+    frames = [f for f in frames if f['ts'] <= stop_at]
+    END = stop_at
+    audio = [a for a in audio if a['t'] / 1000 <= stop_at]
+REC_END = END
+if TAIL:
+    END = REC_END + TAIL_DUR
 total = END - T0
 
 
@@ -32,12 +43,17 @@ def dur(path):
 lst = os.path.join(OUT, 'frames.txt')
 with open(lst, 'w') as f:
     for i, fr in enumerate(frames):
-        nxt = frames[i + 1]['ts'] if i + 1 < len(frames) else END
+        nxt = frames[i + 1]['ts'] if i + 1 < len(frames) else REC_END
         d = max(0.001, nxt - fr['ts'])
         f.write(f"file 'frames/{fr['file']}'\nduration {d:.4f}\n")
-    f.write(f"file 'frames/{frames[-1]['file']}'\n")
+    last = frames[-1]['file']
+    if TAIL:
+        f.write(f"file 'frames/{TAIL}'\nduration {TAIL_DUR:.4f}\n")
+        last = TAIL
+    f.write(f"file 'frames/{last}'\n")
 full_v = os.path.join(OUT, 'video_full.mp4')
-run(['ffmpeg', '-y', '-loglevel', 'error', '-f', 'concat', '-safe', '0', '-i', lst,
+if os.environ.get('REUSE_VIDEO') != '1' or not os.path.exists(full_v):
+  run(['ffmpeg', '-y', '-loglevel', 'error', '-f', 'concat', '-safe', '0', '-i', lst,
      '-vf', 'fps=30,scale=1920:1080:flags=lanczos,format=yuv420p', '-c:v', 'libx264', '-preset', 'medium', '-crf', '17', full_v])
 
 # ---------------------------------------------------------------- voice
@@ -52,6 +68,7 @@ for a in audio:
     natural = dur(path)
     stop = next((s for s in stops if s > start + 0.05), None)
     d = natural if stop is None else min(natural, stop - start)
+    d = min(d, REC_END - start)
     clips.append((path, start - T0, d))
 print(f'{len(clips)} voiced clips')
 
@@ -71,7 +88,7 @@ filt.append('[v1][duck]amix=inputs=2:normalize=0,alimiter=limit=0.95[aout]')
 full_a = os.path.join(OUT, 'audio_full.wav')
 script = os.path.join(OUT, 'mix.filter')
 open(script, 'w').write(';\n'.join(filt))
-run(['ffmpeg', '-y', '-loglevel', 'error', *inputs, '-filter_complex_script', script, '-map', '[aout]', '-t', f'{total:.3f}', full_a])
+run(['ffmpeg', '-y', '-loglevel', 'error', *inputs, '-/filter_complex', script, '-map', '[aout]', '-t', f'{total:.3f}', full_a])
 
 # ---------------------------------------------------------------- cuts + mux
 cuts = []
@@ -97,7 +114,7 @@ parts.append(''.join(f'[v{i}][a{i}]' for i in range(len(keep))) + f'concat=n={le
 parts.append('[a0]loudnorm=I=-16:TP=-1.5:LRA=11[a]')
 script2 = os.path.join(OUT, 'cut.filter')
 open(script2, 'w').write(';\n'.join(parts))
-run(['ffmpeg', '-y', '-loglevel', 'error', '-i', full_v, '-i', full_a, '-filter_complex_script', script2,
-     '-map', '[v]', '-map', '[a]', '-c:v', 'libx264', '-preset', 'medium', '-crf', '18', '-pix_fmt', 'yuv420p',
+run(['ffmpeg', '-y', '-loglevel', 'error', '-i', full_v, '-i', full_a, '-/filter_complex', script2,
+     '-map', '[v]', '-map', '[a]', '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '19', '-pix_fmt', 'yuv420p',
      '-c:a', 'aac', '-b:a', '192k', '-ar', '48000', '-movflags', '+faststart', dest])
 print('wrote', dest, f'{dur(dest):.1f}s')

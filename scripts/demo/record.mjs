@@ -166,7 +166,6 @@ await page.evaluate(() => {
 })
 await page.reload()
 await page.waitForSelector('.cover')
-await page.evaluate(() => window.__ml?.start()) // start the e5 download now, so the heat map is the real model
 await sleep(1500) // Shalabai slides in behind the card
 await page.mouse.move(mx, my)
 
@@ -213,19 +212,13 @@ await caption('Шалабай уверенно отвечает — голосо
 await page.waitForSelector('.sentences.pickable', { timeout: 30000 })
 await quiet()
 await caption('Ребёнок берёт <em>красную ручку</em> и ищет строку, которая доказывает ошибку')
-mark('cutE')
-const t0ml = Date.now()
-await page.waitForFunction(() => window.__ml?.ready(), null, { timeout: 180000, polling: 500 })
-console.log('e5 ready after extra', Date.now() - t0ml, 'ms')
-await sleep(300)
-mark('cutE-end')
 await moveToEl('.sentence >> nth=4', 0.4, 0.5, 900)
 await sleep(500)
 await moveToEl('.sentence >> nth=0', 0.35, 0.5, 700)
 await sleep(300)
 await click('.sentence >> nth=0', 0.35, 0.5, 200)
 await sleep(600)
-await caption('Промах → «горячо / холодно»: нейросеть e5 <em>прямо в браузере</em> подсказывает, где теплее')
+await caption('Промах → «горячо / холодно»: строки <em>теплеют</em> ближе к ответу')
 await quiet()
 await sleep(2600)
 await moveToEl('.sentence >> nth=3', 0.4, 0.5, 700)
