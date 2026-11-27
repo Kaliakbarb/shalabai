@@ -25,6 +25,7 @@ export const talkingStore = store<boolean>(false)
 /** loudness 0..1, smoothed — drives the head nod */
 export const levelStore = store<number>(0)
 export const mutedStore = store<boolean>(readMuted())
+talkingStore.sub(() => document.documentElement.toggleAttribute('data-talking', talkingStore.get()))
 
 function readMuted() {
   try {
@@ -98,7 +99,11 @@ async function loadBuffer(url: string, init?: RequestInit): Promise<AudioBuffer 
   return p
 }
 
+/** optional playback log (used by scripts/demo to rebuild the soundtrack of a screen recording) */
+const audioLog = () => (window as unknown as { __audioLog?: { src?: string; stop?: boolean; t: number }[] }).__audioLog
+
 export function stopSpeech() {
+  audioLog()?.push({ stop: true, t: Date.now() })
   if (current) {
     try {
       current.src.onended = null
@@ -138,8 +143,9 @@ export async function speak(lang: Lang, text: string, clip?: string, opts: { liv
   stopSpeech()
   await manifestReady
   let buf: AudioBuffer | null = null
+  let src = ''
   if (!mutedStore.get() && ctx) {
-    if (clip && manifest?.[lang]?.includes(clip)) buf = await loadBuffer(`/audio/${lang}/${clip}.mp3`)
+    if (clip && manifest?.[lang]?.includes(clip)) buf = await loadBuffer((src = `/audio/${lang}/${clip}.mp3`))
     else if (opts.live !== false && liveTtsOk && navigator.onLine) {
       buf = await loadBuffer('/api/tts', {
         method: 'POST',
@@ -148,7 +154,10 @@ export async function speak(lang: Lang, text: string, clip?: string, opts: { liv
       })
     }
   }
-  if (buf && ctx && analyser && !mutedStore.get()) return playBuffer(buf)
+  if (buf && ctx && analyser && !mutedStore.get()) {
+    audioLog()?.push({ src: src || `live:${text}`, t: Date.now() })
+    return playBuffer(buf)
+  }
   return timerSpeech(text)
 }
 

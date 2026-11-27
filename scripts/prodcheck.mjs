@@ -6,12 +6,12 @@ const ctx = await b.newContext({ viewport: { width: 1440, height: 900 } })
 const p = await ctx.newPage()
 p.setDefaultTimeout(20000)
 const errs = []
-p.on('pageerror', (e) => errs.push(e.message))
+p.on('pageerror', (e) => errs.push(e.message)); p.on('requestfailed', (r) => console.log('FAILED', r.url().slice(0, 90), r.failure()?.errorText))
 await p.goto(url, { waitUntil: 'load' })
 let cached = 0
 for (let i = 0; i < 30 && cached < 40; i++) {
   await p.waitForTimeout(1000)
-  cached = await p.evaluate(async () => { const c = await caches.open('shalabai-v3'); return (await c.keys()).length })
+  cached = await p.evaluate(async () => { const c = await caches.open('shalabai-v4'); return (await c.keys()).length })
 }
 await p.waitForFunction(() => !!navigator.serviceWorker.controller, null, { timeout: 15000 })
 console.log('sw active | cached entries:', cached)
@@ -22,7 +22,7 @@ console.log('badge:', await p.textContent('.status-badge').catch(() => '?'))
 await p.click('.cover-side .sticker.yellow')
 await p.fill('#teacher-name', 'Тест')
 await p.click('.slip .sticker.blue')
-await p.waitForSelector('.sentences.pickable', { timeout: 25000 }).then(() => console.log('offline: t1 ready for the red pen')).catch(() => console.log('offline: t1 NOT ready'))
+await p.waitForSelector('.sentences.pickable', { timeout: 25000 }).then(() => console.log('offline: t1 ready for the red pen')).catch(async () => { console.log('offline: t1 NOT ready'); await p.screenshot({ path: 'shots/off-fail.png' }) })
 await p.locator('.sentence').nth(2).click()
 await p.waitForSelector('#explain')
 await p.fill('#explain', 'сегодня суббота, автобус в 8:45')

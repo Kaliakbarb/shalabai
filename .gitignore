@@ -27,3 +27,5 @@ scripts/voice-tests/
 .vercel
 .env*.local
 .env*
+scripts/demo/out/
+scripts/demo/record.log

@@ -1,5 +1,5 @@
 /* Shalabai offline: app shell + every voiced line cached on install; assets cache-first at runtime. */
-const VERSION = 'shalabai-v3'
+const VERSION = 'shalabai-v4'
 self.addEventListener('install', (e) => {
   e.waitUntil(
     (async () => {
@@ -46,12 +46,12 @@ self.addEventListener('fetch', (e) => {
           caches.open(VERSION).then((c) => c.put('/', copy))
           return r
         })
-        .catch(() => caches.match('/')),
+        .catch(() => caches.match('/', { ignoreVary: true })),
     )
     return
   }
   e.respondWith(
-    caches.match(req).then(
+    caches.match(req, { ignoreVary: true }).then(
       (hit) =>
         hit ||
         fetch(req).then((r) => {
