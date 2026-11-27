@@ -1,24 +1,32 @@
+// Prod smoke test: first visit online → SW installs → go offline → reload → cover + task t1 must work.
 import { chromium } from 'playwright'
 const url = process.argv[2]
 const b = await chromium.launch()
 const ctx = await b.newContext({ viewport: { width: 1440, height: 900 } })
 const p = await ctx.newPage()
+p.setDefaultTimeout(20000)
 const errs = []
 p.on('pageerror', (e) => errs.push(e.message))
-p.on('console', (m) => m.type() === 'error' && !/negative value/.test(m.text()) && errs.push(m.text().slice(0, 160)))
-await p.goto(url, { waitUntil: 'networkidle' })
-await p.waitForTimeout(4000)
-const sw = await p.evaluate(async () => !!(await navigator.serviceWorker.getRegistration()))
-const cached = await p.evaluate(async () => { const ks = await caches.keys(); let n = 0; for (const k of ks) n += (await (await caches.open(k)).keys()).length; return n })
-console.log('sw registered:', sw, '| cached entries:', cached, '| errors:', errs.length ? errs : 'none')
-// offline reload
+await p.goto(url, { waitUntil: 'load' })
+let cached = 0
+for (let i = 0; i < 30 && cached < 40; i++) {
+  await p.waitForTimeout(1000)
+  cached = await p.evaluate(async () => { const c = await caches.open('shalabai-v3'); return (await c.keys()).length })
+}
+await p.waitForFunction(() => !!navigator.serviceWorker.controller, null, { timeout: 15000 })
+console.log('sw active | cached entries:', cached)
 await ctx.setOffline(true)
-await p.reload({ waitUntil: 'load' }).catch((e) => console.log('offline reload failed', e.message))
-await p.waitForTimeout(1500)
-console.log('offline title:', await p.title(), '| cover rendered:', await p.locator('.cover').count())
-await p.click('.sticker.yellow').catch(() => {})
-await p.waitForTimeout(800)
-await p.fill('#teacher-name', 'Тест').catch(() => {})
-await p.click('.slip .sticker.blue').catch(() => {})
-await p.waitForSelector('.sentences.pickable', { timeout: 25000 }).then(() => console.log('offline task ready')).catch(() => console.log('offline task NOT ready'))
+await p.reload({ waitUntil: 'domcontentloaded' })
+await p.waitForSelector('.cover', { timeout: 15000 }).then(() => console.log('offline: cover rendered')).catch(() => console.log('offline: cover NOT rendered'))
+console.log('badge:', await p.textContent('.status-badge').catch(() => '?'))
+await p.click('.cover-side .sticker.yellow')
+await p.fill('#teacher-name', 'Тест')
+await p.click('.slip .sticker.blue')
+await p.waitForSelector('.sentences.pickable', { timeout: 25000 }).then(() => console.log('offline: t1 ready for the red pen')).catch(() => console.log('offline: t1 NOT ready'))
+await p.locator('.sentence').nth(2).click()
+await p.waitForSelector('#explain')
+await p.fill('#explain', 'сегодня суббота, автобус в 8:45')
+await p.keyboard.press('Enter')
+await p.waitForSelector('.stamp', { timeout: 30000 }).then(() => console.log('offline: judged + red pen finale done')).catch(() => console.log('offline: finale NOT reached'))
+console.log('errors:', errs.length ? errs : 'none')
 await b.close()
