@@ -165,8 +165,8 @@ export function lineRects(el: HTMLElement): DOMRect[] {
 
 /** strike every line of an element with a slightly wavy, slanted line */
 export async function strikeThrough(stage: PenStage, el: HTMLElement) {
-  for (const lr of lineRects(el)) {
-    const r = rel(stage, lr)
+  const rs = lineRects(el).map((lr) => rel(stage, lr))
+  for (const r of rs) {
     const y = r.y + r.h * 0.55
     const x0 = r.x - 6
     const x1 = r.x + r.w + 6
@@ -180,6 +180,7 @@ export async function writeText(stage: PenStage, el: HTMLElement, msPerChar = 62
   el.style.visibility = 'visible'
   const lines = lineRects(el)
   const box = el.getBoundingClientRect()
+  const relLines = lines.map((l) => rel(stage, l))
   const W = box.width
   const total = (el.textContent || '').length || 1
   const totalW = lines.reduce((s, l) => s + l.width, 0) || 1
@@ -196,7 +197,7 @@ export async function writeText(stage: PenStage, el: HTMLElement, msPerChar = 62
   el.style.clipPath = clipFor(0, lines[0] ? lines[0].left - box.left : 0)
   for (let i = 0; i < lines.length; i++) {
     const l = lines[i]
-    const r = rel(stage, l)
+    const r = relLines[i]
     const base = r.y + r.h * 0.82
     await penMove(stage, r.x, base, i === 0 ? 300 : 200)
     const ms = (l.width / totalW) * total * msPerChar

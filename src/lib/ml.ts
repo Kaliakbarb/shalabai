@@ -81,3 +81,6 @@ export async function explanationSim(explanation: string, reference: string): Pr
   if (!v) return null
   return dot(v[0], v[1])
 }
+
+// test hook (used by scripts/calibrate-judge.mjs to measure thresholds on real embeddings)
+;(window as unknown as { __ml?: unknown }).__ml = { ready: modelReady, start: startModel, heatMap, explanationSim }

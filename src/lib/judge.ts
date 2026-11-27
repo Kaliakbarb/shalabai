@@ -3,7 +3,7 @@ import { explanationSim } from './ml'
 import { getHealth, postJson } from './net'
 
 /** thresholds calibrated in scripts/calibrate-judge.ts (see DECISIONS.md) */
-export const SIM_THRESHOLD: Record<Lang, number> = { ru: 0.86, kk: 0.87 }
+export const SIM_THRESHOLD: Record<Lang, number> = { ru: 0.85, kk: 0.85 }
 
 export interface Verdict {
   convinced: boolean

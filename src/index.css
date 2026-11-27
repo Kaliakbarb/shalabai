@@ -241,7 +241,7 @@ textarea {
   margin: 2vh auto 0;
   display: grid;
   grid-template-columns: minmax(0, 470px) minmax(0, 1fr);
-  gap: clamp(24px, 6vw, 96px);
+  gap: clamp(24px, 15vw, 210px);
   align-items: start;
   padding-left: clamp(0px, 6vw, 80px);
 }
@@ -251,9 +251,9 @@ textarea {
 }
 .cover-peek {
   position: absolute;
-  right: -118px;
-  top: 96px;
-  width: 210px;
+  right: -176px;
+  top: 92px;
+  width: 290px;
   z-index: 0;
   transform: rotate(9deg);
 }
@@ -796,10 +796,14 @@ textarea {
   color: #fff;
   border-color: var(--red);
 }
+.ink-stage {
+  position: relative;
+}
 .margin-note {
   position: absolute;
-  right: 34px;
-  bottom: 52px;
+  right: 0;
+  top: 100%;
+  margin-top: 6px;
   max-width: 62%;
   font-family: var(--hand);
   font-weight: 700;
@@ -839,6 +843,40 @@ textarea {
   width: 46px;
   opacity: 0.07;
   pointer-events: none;
+}
+
+/* mobile: Shalabai follows you down the page while you hunt for the line */
+.mini-sh {
+  position: fixed;
+  left: 10px;
+  right: 10px;
+  bottom: 10px;
+  z-index: 40;
+  display: flex;
+  align-items: flex-end;
+  gap: 6px;
+  pointer-events: none;
+}
+.mini-face {
+  width: 96px;
+  flex: none;
+}
+.mini-bubble {
+  background: var(--paper);
+  border: 2px solid var(--ink);
+  border-radius: 20px 24px 22px 8px;
+  padding: 8px 12px;
+  font-family: var(--hand);
+  font-weight: 600;
+  font-size: 21px;
+  line-height: 1.15;
+  margin-bottom: 40px;
+  max-width: 260px;
+}
+@media (min-width: 1024px) {
+  .mini-sh {
+    display: none;
+  }
 }
 
 /* ink overlay + pen */
@@ -1135,11 +1173,11 @@ textarea {
     margin: 0 auto 0 8px;
     order: 2;
   }
-  .bubble {
+  .sh-head .bubble {
     order: 1;
     margin-top: 0;
   }
-  .bubble::after {
+  .sh-head .bubble::after {
     left: 54px;
     bottom: -13px;
     transform: rotate(-45deg) skewX(10deg);
@@ -1155,9 +1193,9 @@ textarea {
     margin-right: 64px;
   }
   .cover-peek {
-    right: -84px;
-    width: 130px;
-    top: 60px;
+    right: -92px;
+    width: 150px;
+    top: 56px;
   }
   .cover-label {
     left: 10%;
@@ -1165,8 +1203,7 @@ textarea {
     padding: 14px 14px 10px;
   }
   .margin-note {
-    right: 16px;
-    max-width: 80%;
+    max-width: 90%;
     font-size: 27px;
   }
   .topbar .status-badge span {

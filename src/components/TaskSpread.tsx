@@ -1,5 +1,6 @@
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { LINES, type Lang, type Skill, type Task } from '../content/tasks'
 import { DICT, todayLabel } from '../i18n'
 import { speak, stopSpeech } from '../lib/audio'
@@ -55,6 +56,11 @@ const heatColor = (v: number, dark: boolean) => {
   return `rgba(${c[0]},${c[1]},${c[2]},${a.toFixed(3)})`
 }
 
+const isMobile = () => window.matchMedia('(max-width: 1023px)').matches
+const scrollToEl = (el: Element | null) => {
+  if (el && isMobile()) el.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'center' })
+}
+
 export default function TaskSpread(props: Props) {
   const { lang, name, task, skill, number, clipPrefix, pages, onSolved, onNext, nextLabel } = props
   const t = DICT[lang]
@@ -82,6 +88,17 @@ export default function TaskSpread(props: Props) {
   const g2El = useRef<HTMLDivElement>(null)
   const g5El = useRef<HTMLDivElement>(null)
   const noteEl = useRef<HTMLDivElement>(null)
+  const portraitEl = useRef<HTMLDivElement>(null)
+  const actionEl = useRef<HTMLDivElement>(null)
+  const inkEl = useRef<HTMLDivElement>(null)
+  const [portraitSeen, setPortraitSeen] = useState(true)
+  useEffect(() => {
+    const el = portraitEl.current
+    if (!el || !('IntersectionObserver' in window)) return
+    const io = new IntersectionObserver(([e]) => setPortraitSeen(e.isIntersecting), { threshold: 0.15 })
+    io.observe(el)
+    return () => io.disconnect()
+  }, [])
   const dark = typeof document !== 'undefined' && getComputedStyle(document.documentElement).colorScheme === 'dark'
 
   const clip = (f: 'shalabai' | 'argue' | 'hint' | 'concede') => (clipPrefix ? `${clipPrefix}.${f}` : undefined)
@@ -158,12 +175,13 @@ export default function TaskSpread(props: Props) {
       void penStroke(st, roughEllipse(st, lineEls.current[i]!.getBoundingClientRect()), 400, { follow: false, width: 2.6 })
       setEmotion('argue')
       // the teacher puts the "2" in the grade circle
-      const rs = makeStage(rightPage.current!)
+      const rs = makeStage(inkEl.current!)
       showPen(rs, true)
       const g2 = g2El.current!.getBoundingClientRect()
       await penStroke(rs, glyphIn(rs, g2, GLYPH_2), 520, { width: 3.4 })
       void penMove(rs, rs.root.clientWidth + 60, 120, 380).then(() => showPen(rs, false))
       if (!alive.current) return
+      setTimeout(() => scrollToEl(actionEl.current), 250)
       await say(task.argue, clip('argue'), !clipPrefix)
     } else {
       wrong.current++
@@ -199,9 +217,10 @@ export default function TaskSpread(props: Props) {
     setPhase('final')
     setEmotion('oops')
     const speech = say(task.concede, clip('concede'), !clipPrefix)
-    const st = makeStage(rightPage.current!)
+    const st = makeStage(inkEl.current!)
+    scrollToEl(answerEl.current)
     showPen(st, true)
-    await wait(300)
+    await wait(isMobile() ? 600 : 300)
     await strikeThrough(st, answerEl.current!)
     await wait(120)
     await writeText(st, correctionEl.current!, 58)
@@ -225,12 +244,12 @@ export default function TaskSpread(props: Props) {
 
   useEffect(() => {
     const l = leftPage.current
-    const r = rightPage.current
+    const r = inkEl.current
     return () => {
       if (l) clearInk(makeStage(l))
       if (r) clearInk(makeStage(r))
     }
-  }, [task, leftPage, rightPage])
+  }, [task, leftPage])
 
   const answer = task.shalabai
   const findable = phase === 'find'
@@ -310,12 +329,33 @@ export default function TaskSpread(props: Props) {
       <div className="page right" ref={rightPage}>
         <Fingerprint />
         <div className="sh-head">
-          <div className="sh-portrait">
+          <div className="sh-portrait" ref={portraitEl}>
             <Shalabai emotion={emotion} size="100%" />
           </div>
           <Bubble text={bubble} />
         </div>
+        {createPortal(
+        <AnimatePresence>
+          {!portraitSeen && (phase === 'find' || phase === 'explain' || phase === 'judging') && (
+            <motion.div
+              className="mini-sh"
+              aria-hidden="true"
+              initial={{ y: 120 }}
+              animate={{ y: 0 }}
+              exit={{ y: 140 }}
+              transition={{ duration: reduce ? 0 : 0.25 }}
+            >
+              <div className="mini-face">
+                <Shalabai emotion={emotion} size="100%" />
+              </div>
+              {bubble && <div className="mini-bubble">{bubble}</div>}
+            </motion.div>
+          )}
+        </AnimatePresence>,
+        document.body,
+        )}
 
+        <div className="ink-stage" ref={inkEl}>
         <div className="answer-row">
           <div>
             <div className="label">{t.answer}</div>
@@ -339,7 +379,7 @@ export default function TaskSpread(props: Props) {
           </div>
         </div>
 
-        <div className="action">
+        <div className="action" ref={actionEl}>
           {phase === 'find' && (
             <motion.div className="instruction" initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }}>
               <svg width="34" height="24" viewBox="0 0 34 24" aria-hidden="true" style={{ flex: 'none', marginTop: 2 }}>
@@ -408,6 +448,7 @@ export default function TaskSpread(props: Props) {
 
         <div className="margin-note" ref={noteEl}>
           {t.praise(name || t.nameFallback)}
+        </div>
         </div>
         {stamp && <span className="sr-only">{t.skillStamp[skill]}</span>}
         <div className="page-num">{pages[1]}</div>
