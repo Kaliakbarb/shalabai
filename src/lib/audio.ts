@@ -51,6 +51,8 @@ let current: { src: AudioBufferSourceNode; resolve: () => void } | null = null
 let timerMouth: number | null = null
 let meter: number | null = null
 
+export const getAudio = () => ({ ctx, muted: mutedStore.get() })
+
 export function unlockAudio() {
   if (!ctx) {
     const AC = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext
@@ -146,7 +148,7 @@ export async function speak(lang: Lang, text: string, clip?: string, opts: { liv
   let src = ''
   if (!mutedStore.get() && ctx) {
     if (clip && manifest?.[lang]?.includes(clip)) buf = await loadBuffer((src = `/audio/${lang}/${clip}.mp3`))
-    else if (opts.live !== false && liveTtsOk && navigator.onLine) {
+    else if (opts.live !== false && liveTtsOk && navigator.onLine && localStorage.getItem('shalabai.aul') !== '1') {
       buf = await loadBuffer('/api/tts', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },

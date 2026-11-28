@@ -115,7 +115,7 @@ export async function penMove(stage: PenStage, x: number, y: number, ms = 260) {
 }
 
 /** draw an SVG path (in stage coordinates) while the nib follows it */
-export async function penStroke(stage: PenStage, d: string, ms: number, opts: { width?: number; follow?: boolean } = {}) {
+export async function penStroke(stage: PenStage, d: string, ms: number, opts: { width?: number; follow?: boolean; moveMs?: number } = {}) {
   const p = document.createElementNS(SVGNS, 'path')
   p.setAttribute('d', d)
   p.setAttribute('fill', 'none')
@@ -130,7 +130,7 @@ export async function penStroke(stage: PenStage, d: string, ms: number, opts: { 
   const follow = opts.follow !== false
   if (follow) {
     const s = p.getPointAtLength(0)
-    await penMove(stage, s.x, s.y)
+    await penMove(stage, s.x, s.y, opts.moveMs ?? 260)
   }
   if (reducedMotion()) ms = 0
   await frame((t) => {
@@ -164,19 +164,19 @@ export function lineRects(el: HTMLElement): DOMRect[] {
 }
 
 /** strike every line of an element with a slightly wavy, slanted line */
-export async function strikeThrough(stage: PenStage, el: HTMLElement) {
+export async function strikeThrough(stage: PenStage, el: HTMLElement, base = 220, perPx = 0.9, moveMs = 260) {
   const rs = lineRects(el).map((lr) => rel(stage, lr))
   for (const r of rs) {
     const y = r.y + r.h * 0.55
     const x0 = r.x - 6
     const x1 = r.x + r.w + 6
     const d = `M ${x0} ${y + 3} Q ${(x0 + x1) / 2} ${y - 4} ${x1} ${y - 3}`
-    await penStroke(stage, d, 220 + r.w * 0.9, { width: 3.2 })
+    await penStroke(stage, d, base + r.w * perPx, { width: 3.2, moveMs })
   }
 }
 
 /** reveal handwriting left→right, line by line, with the nib scribbling along the baseline */
-export async function writeText(stage: PenStage, el: HTMLElement, msPerChar = 62) {
+export async function writeText(stage: PenStage, el: HTMLElement, msPerChar = 62, moveMs = 300) {
   el.style.visibility = 'visible'
   const lines = lineRects(el)
   const box = el.getBoundingClientRect()
@@ -199,7 +199,7 @@ export async function writeText(stage: PenStage, el: HTMLElement, msPerChar = 62
     const l = lines[i]
     const r = relLines[i]
     const base = r.y + r.h * 0.82
-    await penMove(stage, r.x, base, i === 0 ? 300 : 200)
+    await penMove(stage, r.x, base, i === 0 ? moveMs : moveMs * 0.66)
     const ms = (l.width / totalW) * total * msPerChar
     await frame((t) => {
       const e = t // handwriting runs at an even pace, the wobble is the "writing"

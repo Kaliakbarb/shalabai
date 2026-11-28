@@ -1,38 +1,29 @@
 import type { Lang, Task } from '../content/tasks'
-import { explanationSim } from './ml'
+import { aulOn } from './aul'
 import { getHealth, postJson } from './net'
+import { brainJudge, type BrainVerdict } from '../offline-brain'
 
-/** thresholds calibrated in scripts/calibrate-judge.ts (see DECISIONS.md) */
-export const SIM_THRESHOLD: Record<Lang, number> = { ru: 0.85, kk: 0.85 }
+export type VerdictKind = 'convinced' | 'almost' | 'not'
 
-export interface Verdict {
-  convinced: boolean
+export interface Verdict extends Partial<BrainVerdict> {
+  verdict: VerdictKind
+  /** Shalabai's reply (LLM or reply bank) */
   reply?: string
-  source: 'llm' | 'keywords' | 'embeddings'
+  /** static clip id for the reply, if it is voiced */
+  clip?: string
+  /** surface words from the child's text that convinced (for the red underline) */
+  matched: string[]
+  source: 'llm' | 'brain'
 }
 
-const norm = (s: string) => s.toLowerCase().replace(/ё/g, 'е').replace(/\s+/g, ' ')
-
-export function keywordHit(task: Task, explanation: string): boolean {
-  const e = norm(explanation)
-  return task.keywords.some((k) => {
-    const kk = norm(k).trim()
-    if (!kk) return false
-    if (/^\d+$/.test(kk)) return new RegExp(`(^|[^\\d:])${kk}($|[^\\d:])`).test(e)
-    return e.includes(kk)
-  })
-}
-
-export async function offlineJudge(lang: Lang, task: Task, explanation: string): Promise<Verdict> {
-  if (keywordHit(task, explanation)) return { convinced: true, source: 'keywords' }
-  const sim = await explanationSim(explanation, `${task.correct} ${task.concede}`)
-  if (sim != null) return { convinced: sim >= SIM_THRESHOLD[lang], source: 'embeddings' }
-  return { convinced: false, source: 'keywords' }
-}
-
+/**
+ * Online (AI on, «Режим аула» off) → /api/judge (LLM), 8 s timeout.
+ * Error, timeout, no key, offline or «Режим аула» → the offline brain (src/offline-brain).
+ */
 export async function judge(lang: Lang, task: Task, explanation: string, attempt: number): Promise<Verdict> {
+  const local = await brainJudge(lang, task, explanation, attempt)
   const h = getHealth()
-  if (h.online && h.llm) {
+  if (h.online && h.llm && !aulOn()) {
     try {
       const r = await postJson<{ convinced: boolean; reply: string }>(
         '/api/judge',
@@ -46,12 +37,18 @@ export async function judge(lang: Lang, task: Task, explanation: string, attempt
           explanation,
           attempt,
         },
-        10000,
+        8000,
       )
-      return { convinced: !!r.convinced, reply: r.reply, source: 'llm' }
+      return {
+        ...local,
+        verdict: r.convinced ? 'convinced' : local.verdict === 'almost' ? 'almost' : 'not',
+        reply: r.reply,
+        clip: undefined,
+        source: 'llm',
+      }
     } catch {
-      /* timeout or provider down → offline judge */
+      /* timeout or provider down → offline brain */
     }
   }
-  return offlineJudge(lang, task, explanation)
+  return { ...local, source: 'brain' }
 }

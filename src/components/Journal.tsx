@@ -24,7 +24,9 @@ export default function Journal({ lang }: { lang: Lang }) {
   const mine = TASKS.map((x) => progress[x.id]).filter(Boolean)
   const me = loadName()
   return (
-    <>
+    <div className="notebook journal">
+      <span className="staple" style={{ top: '18%' }} aria-hidden="true" />
+      <span className="staple" style={{ top: '76%' }} aria-hidden="true" />
       <div className="page left">
         <h2 className="page-title">{t.journalTitle}</h2>
         <div className="note-pencil">{t.journalNote}</div>
@@ -100,6 +102,6 @@ export default function Journal({ lang }: { lang: Lang }) {
         )}
         <div className="page-num">11</div>
       </div>
-    </>
+    </div>
   )
 }

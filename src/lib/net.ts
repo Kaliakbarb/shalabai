@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { aulOn, subscribeAul } from './aul'
 
 export interface Health {
   online: boolean
@@ -10,7 +11,7 @@ let cached: Health = { online: navigator.onLine, llm: false, tts: false }
 const ls = new Set<(h: Health) => void>()
 
 async function probe() {
-  if (!navigator.onLine) {
+  if (!navigator.onLine || aulOn()) {
     cached = { online: false, llm: false, tts: false }
   } else {
     try {
@@ -27,6 +28,7 @@ async function probe() {
   ls.forEach((l) => l(cached))
 }
 
+subscribeAul(() => void probe())
 window.addEventListener('online', probe)
 window.addEventListener('offline', probe)
 void probe()
@@ -46,6 +48,7 @@ export function useHealth() {
 }
 
 export async function postJson<T>(url: string, body: unknown, timeoutMs: number): Promise<T> {
+  if (aulOn()) throw Object.assign(new Error('aul'), { status: 0 })
   const ctrl = new AbortController()
   const t = setTimeout(() => ctrl.abort(), timeoutMs)
   try {

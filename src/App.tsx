@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { useReducedMotion } from 'framer-motion'
 import { TASKS, type Lang } from './content/tasks'
 import { DICT } from './i18n'
@@ -7,12 +7,31 @@ import TaskSpread from './components/TaskSpread'
 import Diary from './components/Diary'
 import OwnText from './components/OwnText'
 import Journal from './components/Journal'
-import { SoundIcon, ThemeIcon } from './components/bits'
+import { AulSwitch, DeskGrain, DeskItem, Eraser, Lamp, LangStickers, Ruler, Speaker } from './components/DeskObjects'
 import { mutedStore, prefetchClips, setMuted, stopSpeech, unlockAudio } from './lib/audio'
-import { loadName, saveName, saveResult } from './lib/progress'
+import { loadName, loadProgress, resetProgress, saveName, saveResult } from './lib/progress'
 import { useHealth } from './lib/net'
 import { startModel } from './lib/ml'
-import { useSyncExternalStore } from 'react'
+import { setAul, useAul } from './lib/aul'
+import { sfx } from './lib/sfx'
+import Shalabai from './components/Shalabai'
+import type { Emotion } from './components/shalabaiPoses'
+
+/** ?emotions=1 — every pose side by side (design check: hands never touch the face) */
+function EmotionSheet() {
+  const all: Emotion[] = ['idle', 'smug', 'argue', 'think', 'oops', 'happy']
+  return (
+    <div className="desk" style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 24, padding: 40, height: 'auto' }}>
+      <DeskGrain />
+      {all.map((e) => (
+        <figure key={e} style={{ margin: 0, textAlign: 'center' }}>
+          <Shalabai emotion={e} size="100%" />
+          <figcaption style={{ fontFamily: 'var(--hand)', fontSize: 30, fontWeight: 700 }}>{e}</figcaption>
+        </figure>
+      ))}
+    </div>
+  )
+}
 
 type Screen = 'cover' | 'book' | 'diary' | 'own' | 'journal'
 
@@ -26,24 +45,22 @@ function initialLang(): Lang {
   return 'ru'
 }
 
-function useTheme(): [boolean, () => void] {
-  const sys = () => window.matchMedia('(prefers-color-scheme: dark)').matches
-  const [dark, setDark] = useState(() => {
+/** light by default (projectors); the desk lamp switches the night on */
+function useNight(): [boolean, () => void] {
+  const [night, setNight] = useState(() => {
     try {
-      const v = localStorage.getItem('shalabai.theme')
-      if (v) return v === 'dark'
+      return localStorage.getItem('shalabai.theme') === 'dark'
     } catch {
-      /* ignore */
+      return false
     }
-    return sys()
   })
   useEffect(() => {
-    document.documentElement.dataset.theme = dark ? 'dark' : 'light'
-  }, [dark])
+    document.documentElement.dataset.theme = night ? 'dark' : 'light'
+  }, [night])
   return [
-    dark,
+    night,
     () =>
-      setDark((d) => {
+      setNight((d) => {
         try {
           localStorage.setItem('shalabai.theme', d ? 'light' : 'dark')
         } catch {
@@ -55,12 +72,15 @@ function useTheme(): [boolean, () => void] {
 }
 
 export default function App() {
+  const params = new URLSearchParams(location.search)
   const [lang, setLang] = useState<Lang>(initialLang)
   const [name, setName] = useState(loadName)
-  const [screen, setScreen] = useState<Screen>(() => (new URLSearchParams(location.search).get('screen') as Screen) || 'cover')
-  const [taskIdx, setTaskIdx] = useState(() => Math.max(0, Math.min(2, Number(new URLSearchParams(location.search).get('task') || 1) - 1)))
-  const [dark, toggleTheme] = useTheme()
+  const [screen, setScreen] = useState<Screen>(() => (params.get('screen') as Screen) || 'cover')
+  const [taskIdx, setTaskIdx] = useState(() => Math.max(0, Math.min(TASKS.length - 1, Number(params.get('task') || 1) - 1)))
+  const [progress, setProgress] = useState(loadProgress)
+  const [night, toggleNight] = useNight()
   const muted = useSyncExternalStore(mutedStore.sub, mutedStore.get)
+  const aul = useAul()
   const health = useHealth()
   const t = DICT[lang]
   const reduce = useReducedMotion()
@@ -77,7 +97,6 @@ export default function App() {
   }, [lang])
 
   useEffect(() => {
-    // the embedding model streams in behind the first screen
     const id = window.setTimeout(startModel, 2500)
     return () => clearTimeout(id)
   }, [])
@@ -93,50 +112,59 @@ export default function App() {
     setScreen(s)
   }
 
-  /** 3D page turn: old right page lifts to the spine, new left page lands from it (600 ms) */
+  /** 3D page turn: the old right page lifts to the spine, the new left page lands from it (600 ms) */
   const turnPage = async (apply: () => void) => {
     const r = rightRef.current
+    void sfx('page')
     if (reduce || !r || !r.animate) {
       apply()
       return
     }
-    const mobile = window.matchMedia('(max-width: 1023px)').matches
+    const mobile = window.matchMedia('(max-width: 900px)').matches
     const out = mobile ? 'rotateX(80deg)' : 'rotateY(-90deg)'
     await r.animate([{ transform: 'none' }, { transform: out }], { duration: 300, easing: 'cubic-bezier(.5,0,.8,.4)', fill: 'forwards' }).finished.catch(() => {})
     apply()
     await new Promise((res) => requestAnimationFrame(() => requestAnimationFrame(res)))
     const l = leftRef.current
-    const inn = mobile ? 'rotateX(-80deg)' : 'rotateY(90deg)'
-    l?.animate([{ transform: inn }, { transform: 'none' }], { duration: 300, easing: 'cubic-bezier(.2,.6,.5,1)' })
+    l?.animate([{ transform: mobile ? 'rotateX(-80deg)' : 'rotateY(90deg)' }, { transform: 'none' }], { duration: 300, easing: 'cubic-bezier(.2,.6,.5,1)' })
   }
 
   const task = TASKS[taskIdx]
-  const last = taskIdx === TASKS.length - 1
+  const done = TASKS.map((x) => !!progress[x.id]?.done)
+  const nextIdx = () => {
+    for (let k = 1; k <= TASKS.length; k++) {
+      const i = (taskIdx + k) % TASKS.length
+      if (!done[i]) return i
+    }
+    return -1
+  }
+  const allDone = done.every(Boolean)
+  const judgeIsAi = health.online && health.llm && !aul
+
+  const top = (
+    <header className="desk-top">
+      <LangStickers lang={lang} onLang={setLang} />
+      <AulSwitch on={aul} onToggle={() => setAul(!aul)} label={t.aul} note={t.aulNote} />
+      <span className="judge-note">{judgeIsAi ? t.judgeNowAi : t.judgeNowBrain}</span>
+      <div className="grow" />
+      {screen !== 'cover' && (
+        <>
+          <DeskItem kind="book" label={t.tabs.book} active={screen === 'book' || screen === 'diary'} onClick={() => go('book')} />
+          <DeskItem kind="sheet" label={t.tabs.own} active={screen === 'own'} onClick={() => go('own')} />
+          <DeskItem kind="journal" label={t.tabs.journal} active={screen === 'journal'} onClick={() => go('journal')} />
+        </>
+      )}
+      <Lamp night={night} onToggle={toggleNight} label={t.lamp} />
+      <Speaker on={!muted} onToggle={() => setMuted(!muted)} label={muted ? t.soundOff : t.soundOn} />
+    </header>
+  )
+
+  if (params.get('emotions')) return <EmotionSheet />
 
   return (
     <div className="desk">
-      <header className="topbar">
-        <div className="lang-sticker" role="group" aria-label="Язык / Тіл">
-          <button aria-pressed={lang === 'ru'} onClick={() => setLang('ru')}>
-            RU
-          </button>
-          <button aria-pressed={lang === 'kk'} onClick={() => setLang('kk')}>
-            ҚАЗ
-          </button>
-        </div>
-        <div className="grow" />
-        <div className={`status-badge${health.online && health.llm ? ' on' : ''}`} title={health.online && health.llm ? t.online : t.offline}>
-          <i />
-          <span>{health.online && health.llm ? t.online : t.offline}</span>
-        </div>
-        <button className="icon-btn" onClick={toggleTheme} aria-label={dark ? 'Светлая тема' : 'Тёмная тема'} title={dark ? 'Светлая тема' : 'Тёмная тема'}>
-          <ThemeIcon dark={dark} />
-        </button>
-        <button className="icon-btn" onClick={() => setMuted(!muted)} aria-label={muted ? t.soundOff : t.soundOn} aria-pressed={!muted} title={muted ? t.soundOff : t.soundOn}>
-          <SoundIcon on={!muted} />
-        </button>
-      </header>
-
+      <DeskGrain />
+      {top}
       {screen === 'cover' ? (
         <Cover
           lang={lang}
@@ -148,58 +176,74 @@ export default function App() {
           onStart={() => go('book')}
         />
       ) : (
-        <main className="book">
-          <nav className="tabs" aria-label="Разделы">
-            <button className="tab t-book" aria-current={screen === 'book' || screen === 'diary' ? 'page' : undefined} onClick={() => go('book')}>
-              {t.tabs.book}
-            </button>
-            <button className="tab t-own" aria-current={screen === 'own' ? 'page' : undefined} onClick={() => go('own')}>
-              {t.tabs.own}
-            </button>
-            <button className="tab t-journal" aria-current={screen === 'journal' ? 'page' : undefined} onClick={() => go('journal')}>
-              {t.tabs.journal}
-            </button>
-          </nav>
-          <div className="spread">
-            <span className="staple" style={{ top: '22%' }} aria-hidden="true" />
-            <span className="staple" style={{ top: '74%' }} aria-hidden="true" />
-            {screen === 'book' && (
-              <TaskSpread
-                key={`${task.id}-${lang}`}
-                lang={lang}
-                name={name}
-                task={task[lang]}
-                skill={task.skill}
-                number={taskIdx + 1}
-                clipPrefix={task.id}
-                pages={[taskIdx * 2 + 2, taskIdx * 2 + 3]}
-                leftRef={leftRef}
-                rightRef={rightRef}
-                onSolved={(o) => saveResult({ id: task.id, skill: task.skill, ...o, done: true, at: Date.now() })}
-                onNext={() => {
-                  stopSpeech()
-                  if (last) void turnPage(() => setScreen('diary'))
-                  else void turnPage(() => setTaskIdx((i) => i + 1))
-                }}
-                nextLabel={last ? t.toDiary : t.next}
-              />
-            )}
-            {screen === 'diary' && (
-              <Diary
-                lang={lang}
-                name={name}
-                onAgain={() => {
-                  setTaskIdx(0)
-                  go('book')
-                }}
-                onOwn={() => go('own')}
-              />
-            )}
-            {screen === 'own' && <OwnText key={lang} lang={lang} name={name} online={health.online} llm={health.llm} />}
-            {screen === 'journal' && <Journal lang={lang} />}
-          </div>
+        <main className={`desk-main${screen === 'journal' ? ' solo' : ''}`}>
+          {screen === 'book' && (
+            <TaskSpread
+              key={`${task.id}-${lang}`}
+              lang={lang}
+              name={name}
+              task={task[lang]}
+              skill={task.skill}
+              number={taskIdx + 1}
+              clipPrefix={task.id}
+              pages={[taskIdx * 2 + 2, taskIdx * 2 + 3]}
+              leftRef={leftRef}
+              rightRef={rightRef}
+              onSolved={(o) => {
+                saveResult({ id: task.id, skill: task.skill, ...o, done: true, at: Date.now() })
+                setProgress(loadProgress())
+              }}
+              onNext={() => {
+                stopSpeech()
+                const n = nextIdx()
+                if (n < 0) void turnPage(() => setScreen('diary'))
+                else void turnPage(() => setTaskIdx(n))
+              }}
+              nextLabel={allDone || nextIdx() < 0 ? t.toDiary : t.next}
+            />
+          )}
+          {screen === 'diary' && (
+            <Diary
+              lang={lang}
+              name={name}
+              onAgain={() => {
+                resetProgress()
+                setProgress({})
+                setTaskIdx(0)
+                go('book')
+              }}
+              onOwn={() => go('own')}
+            />
+          )}
+          {screen === 'own' && <OwnText key={lang} lang={lang} name={name} online={health.online && !aul} llm={health.llm && !aul} />}
+          {screen === 'journal' && <Journal lang={lang} />}
         </main>
       )}
+      {screen !== 'cover' && (
+        <footer className="desk-bottom">
+          <Ruler
+            total={TASKS.length}
+            current={screen === 'book' ? taskIdx : -1}
+            done={done}
+            label={t.progress}
+            onPick={(i) => {
+              stopSpeech()
+              setTaskIdx(i)
+              setScreen('book')
+            }}
+          />
+          <Eraser
+            label={t.eraser}
+            onClick={() => {
+              resetProgress()
+              setProgress({})
+              setTaskIdx(0)
+              go('book')
+            }}
+          />
+        </footer>
+      )}
+      <div className="lamp-light" aria-hidden="true" />
     </div>
   )
 }

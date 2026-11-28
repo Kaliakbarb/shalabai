@@ -1,0 +1,28 @@
+// Stage screenshots: node scripts/shots2.mjs <label> "<query>" [actions]  (W="1366x768,1920x1080,390x844" T="light,dark")
+import { chromium } from 'playwright'
+const [label = 'x', query = '', actions = ''] = process.argv.slice(2)
+const sizes = (process.env.W || '1366x768,1920x1080,390x844').split(',').map((s) => s.split('x').map(Number))
+const themes = (process.env.T || 'light,dark').split(',')
+const browser = await chromium.launch()
+for (const theme of themes)
+  for (const [w, h] of sizes) {
+    const ctx = await browser.newContext({ viewport: { width: w, height: h } })
+    const page = await ctx.newPage()
+    page.on('pageerror', (e) => console.log('PAGEERROR', e.message))
+    await page.goto(`http://localhost:5230/${query}`)
+    await page.evaluate(([t]) => {
+      localStorage.setItem('shalabai.theme', t)
+      localStorage.setItem('shalabai.muted', '1')
+      if (!localStorage.getItem('shalabai.name')) localStorage.setItem('shalabai.name', 'Айгерім')
+    }, [theme])
+    await page.reload()
+    if (actions) await new Function('page', `return (async () => { ${actions} })()`)(page)
+    await page.waitForTimeout(Number(process.env.WAIT || 1500))
+    const m = await page.evaluate(() => ({ sw: document.documentElement.scrollWidth, sh: document.documentElement.scrollHeight }))
+    if (m.sw > w) console.log(`H-SCROLL ${w}x${h}: ${m.sw}`)
+    if (w > 900 && m.sh > h + 2) console.log(`V-SCROLL ${w}x${h}: ${m.sh}`)
+    await page.screenshot({ path: `shots/${label}-${w}x${h}-${theme}.png`, fullPage: process.env.FULL === '1' })
+    await ctx.close()
+  }
+await browser.close()
+console.log('done', label)

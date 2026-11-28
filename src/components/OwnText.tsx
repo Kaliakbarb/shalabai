@@ -68,6 +68,9 @@ export default function OwnText({ lang, name, online, llm }: { lang: Lang; name:
   const offline = !online
   return (
     <>
+      <div className="notebook">
+      <span className="staple" style={{ top: '18%' }} aria-hidden="true" />
+      <span className="staple" style={{ top: '76%' }} aria-hidden="true" />
       <div className="page left">
         <h2 className="page-title">{t.ownTitle}</h2>
         <p className="lead">{t.ownLead}</p>
@@ -91,15 +94,17 @@ export default function OwnText({ lang, name, online, llm }: { lang: Lang; name:
         <div className="page-num">12</div>
       </div>
       <div className="page right">
-        <div className="sh-head">
-          <div className="sh-portrait">
-            <Shalabai emotion={emotion} size="100%" />
-          </div>
-          <Bubble text={bubble} />
-        </div>
+        <p className="classwork">{t.classwork}</p>
         {!llm && online && !err && <p className="note-pencil" style={{ marginTop: 20 }}>{t.ownNoKey}</p>}
         <div className="page-num">13</div>
       </div>
+      </div>
+      <aside className="seat" aria-label="Шалабай">
+        <Bubble text={bubble} />
+        <div className="seat-figure">
+          <Shalabai emotion={emotion} size="100%" />
+        </div>
+      </aside>
     </>
   )
 }

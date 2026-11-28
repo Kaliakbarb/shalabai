@@ -29,6 +29,9 @@ export default function Diary({ lang, name, onAgain, onOwn }: { lang: Lang; name
   }, [lang])
   return (
     <>
+      <div className="notebook">
+      <span className="staple" style={{ top: '18%' }} aria-hidden="true" />
+      <span className="staple" style={{ top: '76%' }} aria-hidden="true" />
       <div className="page left">
         <div className="margin-date">{todayLabel(lang)}</div>
         <h2 className="page-title">{t.diaryTitle}</h2>
@@ -63,13 +66,8 @@ export default function Diary({ lang, name, onAgain, onOwn }: { lang: Lang; name
         <div className="page-num">8</div>
       </div>
       <div className="page right">
-        <div className="sh-head">
-          <div className="sh-portrait">
-            <Shalabai emotion={emotion} size="100%" />
-          </div>
-          <Bubble text={bubble} />
-        </div>
-        <div className="done-row" style={{ marginTop: 28, flexDirection: 'row', flexWrap: 'wrap' }}>
+        <p className="classwork">{t.diaryTitle}</p>
+        <div className="done-row" style={{ marginTop: 18 }}>
           <button className="sticker blue" onClick={onAgain}>
             {t.again}
           </button>
@@ -79,6 +77,13 @@ export default function Diary({ lang, name, onAgain, onOwn }: { lang: Lang; name
         </div>
         <div className="page-num">9</div>
       </div>
+      </div>
+      <aside className="seat" aria-label="Шалабай">
+        <Bubble text={bubble} />
+        <div className="seat-figure">
+          <Shalabai emotion={emotion} size="100%" />
+        </div>
+      </aside>
     </>
   )
 }

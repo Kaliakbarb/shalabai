@@ -1,136 +1,22 @@
 import { motion, useReducedMotion } from 'framer-motion'
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { levelStore, mouthStore, talkingStore } from '../lib/audio'
+import { POSES, VISEMES, armEnd, type Emotion } from './shalabaiPoses'
 
-export type Emotion = 'idle' | 'smug' | 'argue' | 'think' | 'oops' | 'happy' | 'wave'
+export type { Emotion }
 
-interface Pose {
-  browL: string
-  browR: string
-  mouth: string
-  armL: string
-  armR: string
-  handL: [number, number]
-  handR: [number, number]
-  lid: number
-  pencil: 'ear' | 'left' | 'right'
-  pencilRot: number
-  pupil?: [number, number]
-  sweat?: boolean
-}
-
-/* Every path of one kind shares the same command structure so framer-motion can morph between them. */
-const ARM_IDLE_L = 'M 48 172 Q 30 192 36 214'
-const ARM_IDLE_R = 'M 192 172 Q 210 192 204 214'
-
-const POSES: Record<Emotion, Pose> = {
-  idle: {
-    browL: 'M 74 98 Q 93 89 111 97',
-    browR: 'M 129 97 Q 147 89 166 98',
-    mouth: 'M 101 180 C 109 189, 131 189, 139 180 C 131 192, 109 192, 101 180 Z',
-    armL: ARM_IDLE_L,
-    armR: ARM_IDLE_R,
-    handL: [36, 214],
-    handR: [204, 214],
-    lid: 0,
-    pencil: 'ear',
-    pencilRot: -64,
-  },
-  smug: {
-    browL: 'M 74 103 Q 93 100 111 102',
-    browR: 'M 129 92 Q 149 76 167 86',
-    mouth: 'M 104 185 C 116 189, 134 184, 147 173 C 136 192, 115 193, 104 185 Z',
-    armL: 'M 50 176 Q 70 222 156 196',
-    armR: 'M 190 176 Q 170 226 84 200',
-    handL: [156, 196],
-    handR: [84, 200],
-    lid: 0.36,
-    pencil: 'ear',
-    pencilRot: -64,
-  },
-  argue: {
-    browL: 'M 74 93 Q 94 95 113 106',
-    browR: 'M 127 106 Q 146 95 166 93',
-    mouth: 'M 102 182 C 110 177, 130 177, 138 182 C 133 198, 107 198, 102 182 Z',
-    armL: 'M 48 168 Q 20 150 -2 140',
-    armR: 'M 192 172 Q 222 178 206 198',
-    handL: [-2, 140],
-    handR: [206, 198],
-    lid: 0.12,
-    pencil: 'left',
-    pencilRot: 168,
-  },
-  think: {
-    browL: 'M 74 90 Q 93 76 111 87',
-    browR: 'M 129 87 Q 147 76 166 90',
-    mouth: 'M 113 186 C 117 183, 125 183, 129 186 C 125 190, 117 190, 113 186 Z',
-    armL: ARM_IDLE_L,
-    armR: 'M 192 174 Q 198 212 152 198',
-    handL: [36, 214],
-    handR: [152, 198],
-    lid: 0,
-    pencil: 'right',
-    pencilRot: 204,
-    pupil: [3, -7],
-  },
-  oops: {
-    browL: 'M 74 102 Q 93 94 111 85',
-    browR: 'M 129 85 Q 147 94 166 102',
-    mouth: 'M 104 189 C 112 180, 128 180, 136 189 C 128 195, 112 195, 104 189 Z',
-    armL: ARM_IDLE_L,
-    armR: 'M 192 168 Q 236 132 200 98',
-    handL: [36, 214],
-    handR: [200, 98],
-    lid: 0,
-    pencil: 'ear',
-    pencilRot: -64,
-    sweat: true,
-  },
-  happy: {
-    browL: 'M 74 93 Q 93 78 111 90',
-    browR: 'M 129 90 Q 147 78 166 93',
-    mouth: 'M 96 177 C 106 182, 134 182, 144 177 C 140 205, 100 205, 96 177 Z',
-    armL: 'M 48 166 Q 20 140 24 112',
-    armR: 'M 192 166 Q 220 140 216 112',
-    handL: [24, 112],
-    handR: [216, 112],
-    lid: 0,
-    pencil: 'ear',
-    pencilRot: -64,
-  },
-  wave: {
-    browL: 'M 74 94 Q 93 82 111 92',
-    browR: 'M 129 92 Q 147 82 166 94',
-    mouth: 'M 99 179 C 108 186, 132 186, 141 179 C 136 197, 104 197, 99 179 Z',
-    armL: ARM_IDLE_L,
-    armR: 'M 192 166 Q 222 140 220 110',
-    handL: [36, 214],
-    handR: [220, 110],
-    lid: 0,
-    pencil: 'ear',
-    pencilRot: -64,
-  },
-}
-
-/** Lip-sync visemes: closed · ajar · open · "o" */
-const VISEMES = [
-  'M 104 183 C 112 186, 128 186, 136 183 C 128 188, 112 188, 104 183 Z',
-  'M 104 182 C 112 179, 128 179, 136 182 C 130 191, 110 191, 104 182 Z',
-  'M 102 180 C 110 175, 130 175, 138 180 C 134 201, 106 201, 102 180 Z',
-  'M 110 181 C 112 171, 128 171, 130 181 C 130 197, 110 197, 110 181 Z',
-]
-
-const EYES: [number, number][] = [
-  [94, 128],
-  [146, 128],
-]
-
+const INK = '#14203F'
 const C = {
   body: 'var(--sh-body)',
   shade: 'var(--sh-shade)',
   hat: 'var(--sh-hat)',
-  ink: '#14203F',
+  shirt: '#FDFDFB',
+  vest: '#1B2A6B',
 }
+const EYES: [number, number][] = [
+  [130, 128],
+  [190, 128],
+]
 
 function useBlink() {
   const [closed, setClosed] = useState(false)
@@ -160,11 +46,11 @@ function usePupils(ref: React.RefObject<SVGSVGElement | null>) {
         if (!el) return
         const r = el.getBoundingClientRect()
         const cx = r.left + r.width * 0.5
-        const cy = r.top + r.height * 0.45
+        const cy = r.top + r.height * 0.37
         const dx = e.clientX - cx
         const dy = e.clientY - cy
         const d = Math.hypot(dx, dy) || 1
-        const k = Math.min(1, d / 300)
+        const k = Math.min(1, d / 320)
         setP([(dx / d) * 5.5 * k, (dy / d) * 4.5 * k])
       })
     }
@@ -178,12 +64,11 @@ function usePupils(ref: React.RefObject<SVGSVGElement | null>) {
 }
 
 function Pencil() {
-  // local frame: grip at origin, tip toward +x
   return (
     <g>
-      <rect x={-26} y={-3.6} width={36} height={7.2} rx={1.2} fill="#1D3BB3" stroke={C.ink} strokeWidth={1.8} />
-      <rect x={-30} y={-3.6} width={5} height={7.2} rx={1.5} fill="#D92B21" stroke={C.ink} strokeWidth={1.8} />
-      <path d="M 10 -3.6 L 21 0 L 10 3.6 Z" fill="#FDFDFB" stroke={C.ink} strokeWidth={1.8} strokeLinejoin="round" />
+      <rect x={-26} y={-3.8} width={36} height={7.6} rx={1.2} fill="#1D3BB3" stroke={INK} strokeWidth={1.8} />
+      <rect x={-30} y={-3.8} width={5} height={7.6} rx={1.5} fill="#D92B21" stroke={INK} strokeWidth={1.8} />
+      <path d="M 10 -3.8 L 21 0 L 10 3.8 Z" fill="#FDFDFB" stroke={INK} strokeWidth={1.8} strokeLinejoin="round" />
       <path d="M 17.5 -1.2 L 21 0 L 17.5 1.2 Z" fill="#8A8F99" />
     </g>
   )
@@ -207,9 +92,11 @@ interface Props {
   size?: number | string
   className?: string
   title?: string
+  /** draw the desk edge the hands rest on */
+  desk?: boolean
 }
 
-export default function Shalabai({ emotion, size = 280, className, title = 'Шалабай' }: Props) {
+export default function Shalabai({ emotion, size = 300, className, title = 'Шалабай', desk = true }: Props) {
   const reduce = useReducedMotion()
   const svgRef = useRef<SVGSVGElement>(null)
   const pose = POSES[emotion]
@@ -219,197 +106,168 @@ export default function Shalabai({ emotion, size = 280, className, title = 'Ша
   const blink = useBlink()
   const follow = usePupils(svgRef)
   const pupil = pose.pupil ?? follow
+  const uid = useMemo(() => Math.random().toString(36).slice(2, 7), [])
 
   const mouthD = talking ? VISEMES[mouth] : pose.mouth
+  const handL = armEnd(pose.armL)
+  const handR = armEnd(pose.armR)
   const pencilAt =
     pose.pencil === 'ear'
-      ? { x: 182, y: 84, rotate: pose.pencilRot }
-      : { x: (pose.pencil === 'left' ? pose.handL : pose.handR)[0], y: (pose.pencil === 'left' ? pose.handL : pose.handR)[1] - 2, rotate: pose.pencilRot }
+      ? { x: 236, y: 78, rotate: pose.pencilRot }
+      : pose.pencil === 'left'
+        ? { x: handL[0], y: handL[1] - 2, rotate: pose.pencilRot }
+        : { x: handR[0], y: handR[1] - 2, rotate: pose.pencilRot }
 
-  const jump = useMemo(
-    () => (emotion === 'happy' && !reduce ? { y: [0, -12, 0, -4, 0] } : { y: 0 }),
-    [emotion, reduce],
-  )
-  const shadowJump = useMemo(
-    () => (emotion === 'happy' && !reduce ? { scaleX: [1, 0.78, 1, 0.92, 1], opacity: [0.14, 0.08, 0.14, 0.11, 0.14] } : { scaleX: 1, opacity: 0.14 }),
-    [emotion, reduce],
-  )
-  const tr = reduce ? { duration: 0 } : { type: 'spring' as const, stiffness: 260, damping: 22 }
+  const jump = useMemo(() => (emotion === 'happy' && !reduce ? { y: [0, -12, 0, -4, 0] } : { y: 0 }), [emotion, reduce])
+  const tr = reduce ? { duration: 0 } : { duration: 0.3, ease: [0.4, 0, 0.2, 1] as const }
   const mouthTr = reduce ? { duration: 0 } : talking ? { duration: 0.07 } : { duration: 0.28 }
   const nod = reduce ? 0 : level
 
-  return (
-    <svg
-      ref={svgRef}
-      viewBox="-14 0 268 268"
-      width={size}
-      className={className}
-      role="img"
-      aria-label={title}
-      style={{ overflow: 'visible', display: 'block' }}
+  const arm = (d: string, [hx, hy]: [number, number], key: string, waving = false) => (
+    <motion.g
+      key={key}
+      animate={waving && !reduce ? { rotate: [-7, 9] } : { rotate: 0 }}
+      transition={waving ? { duration: 0.42, repeat: Infinity, repeatType: 'mirror', ease: 'easeInOut' } : { duration: 0.2 }}
+      style={{ originX: '234px', originY: '236px' }}
     >
+      <motion.path initial={false} animate={{ d }} transition={tr} fill="none" stroke={INK} strokeWidth={22} strokeLinecap="round" />
+      <motion.path initial={false} animate={{ d }} transition={tr} fill="none" stroke={C.shirt} strokeWidth={16} strokeLinecap="round" />
+      <motion.circle initial={false} animate={{ cx: hx, cy: hy }} transition={tr} r={12} fill={C.body} stroke={INK} strokeWidth={3} />
+    </motion.g>
+  )
+
+  return (
+    <svg ref={svgRef} viewBox="-30 0 350 350" width={size} className={className} role="img" aria-label={title} style={{ overflow: 'visible', display: 'block' }}>
       <defs>
-        <clipPath id="sh-body-clip">
-          <circle cx={120} cy={150} r={88} />
+        <clipPath id={`hc-${uid}`}>
+          <circle cx={160} cy={128} r={80} />
         </clipPath>
         {EYES.map(([x, y], i) => (
-          <clipPath id={`sh-eye-${i}`} key={i}>
-            <ellipse cx={x} cy={y} rx={19} ry={22} />
+          <clipPath id={`ec-${uid}-${i}`} key={i}>
+            <ellipse cx={x} cy={y} rx={20} ry={24} />
           </clipPath>
         ))}
-        <symbol id="km" overflow="visible">
+        <symbol id={`km-${uid}`} overflow="visible">
           <KoshkarMuiz />
         </symbol>
       </defs>
 
-      {/* flat shadow on the page */}
-      <motion.ellipse
-        cx={120}
-        cy={252}
-        rx={66}
-        ry={8}
-        fill={C.ink}
-        initial={false}
-        animate={shadowJump}
-        transition={{ duration: 0.62, ease: 'easeOut' }}
-        style={{ originX: '50%', originY: '50%', transformBox: 'fill-box' }}
-      />
-
       <motion.g initial={false} animate={jump} transition={{ duration: 0.62, ease: 'easeOut' }}>
-        <g
-          style={{
-            transform: `rotate(${(nod * 2.4).toFixed(2)}deg) translateY(${(nod * 1.6).toFixed(2)}px)`,
-            transformOrigin: '120px 238px',
-            transition: 'transform 60ms linear',
-          }}
+        {/* arm behind the head (oops) */}
+        {pose.behindR && arm(pose.armR, handR, 'armR-behind')}
+
+        {/* torso: white shirt, navy school vest with a round badge; shoulders breathe */}
+        <motion.g
+          animate={reduce ? undefined : { scaleY: [1, 1.018, 1] }}
+          transition={{ duration: 3, repeat: Infinity, ease: 'easeInOut' }}
+          style={{ originX: '160px', originY: '346px' }}
         >
-          <motion.g
-            animate={reduce ? undefined : { scaleY: [1, 1.02, 1] }}
-            transition={{ duration: 3, repeat: Infinity, ease: 'easeInOut' }}
-            style={{ originX: '50%', originY: '100%', transformBox: 'fill-box' }}
-          >
-            {/* body: shade crescent bottom-right, light from top-left */}
-            <circle cx={120} cy={150} r={88} fill={C.shade} />
-            <g clipPath="url(#sh-body-clip)">
-              <circle cx={110} cy={140} r={86} fill={C.body} />
-              <ellipse cx={80} cy={92} rx={24} ry={11} fill="#fff" opacity={0.5} transform="rotate(-36 80 92)" />
+          <path d="M 64 350 C 62 262, 96 214, 160 212 C 224 214, 258 262, 256 350 Z" fill={C.shirt} stroke={INK} strokeWidth={3} strokeLinejoin="round" />
+          <path d="M 86 350 C 88 272, 104 238, 128 222 L 160 272 L 192 222 C 216 238, 232 272, 234 350 Z" fill={C.vest} stroke={INK} strokeWidth={3} strokeLinejoin="round" />
+          <circle cx={160} cy={292} r={3.4} fill="#FDFDFB" opacity={0.85} />
+          <circle cx={160} cy={312} r={3.4} fill="#FDFDFB" opacity={0.85} />
+          <circle cx={205} cy={270} r={8} fill="#FFC93C" stroke="#D92B21" strokeWidth={2.6} />
+          <path d="M 124 208 L 160 236 L 141 250 L 116 218 Z" fill={C.shirt} stroke={INK} strokeWidth={2.6} strokeLinejoin="round" />
+          <path d="M 196 208 L 160 236 L 179 250 L 204 218 Z" fill={C.shirt} stroke={INK} strokeWidth={2.6} strokeLinejoin="round" />
+        </motion.g>
+
+        {/* head (nods with the voice) */}
+        <motion.g animate={reduce ? undefined : { y: [0, -1.6, 0] }} transition={{ duration: 3, repeat: Infinity, ease: 'easeInOut' }}>
+          <g style={{ transform: `rotate(${(nod * 2.4).toFixed(2)}deg)`, transformOrigin: '160px 206px', transition: 'transform 60ms linear' }}>
+            <circle cx={160} cy={128} r={80} fill={C.shade} />
+            <g clipPath={`url(#hc-${uid})`}>
+              <circle cx={150} cy={119} r={78} fill={C.body} />
+              <ellipse cx={118} cy={76} rx={22} ry={10} fill="#fff" opacity={0.5} transform="rotate(-34 118 76)" />
             </g>
-            <circle cx={120} cy={150} r={88} fill="none" stroke={C.ink} strokeWidth={3} />
+            <circle cx={160} cy={128} r={80} fill="none" stroke={INK} strokeWidth={3} />
 
-            {/* cheeks */}
-            <ellipse cx={70} cy={162} rx={14} ry={8} fill="#D92B21" opacity={0.2} />
-            <ellipse cx={170} cy={162} rx={14} ry={8} fill="#D92B21" opacity={0.2} />
+            <ellipse cx={104} cy={160} rx={14} ry={8} fill="#D92B21" opacity={0.2} />
+            <ellipse cx={216} cy={160} rx={14} ry={8} fill="#D92B21" opacity={0.2} />
 
-            {/* eyes */}
             {EYES.map(([x, y], i) => (
-              <motion.g
-                key={i}
-                initial={false}
-                animate={{ scaleY: blink ? 0.08 : 1 }}
-                transition={{ duration: 0.06 }}
-                style={{ originX: `${x}px`, originY: `${y}px` }}
-              >
-                <ellipse cx={x} cy={y} rx={19} ry={22} fill="#fff" />
+              <motion.g key={i} initial={false} animate={{ scaleY: blink ? 0.08 : 1 }} transition={{ duration: 0.06 }} style={{ originX: `${x}px`, originY: `${y}px` }}>
+                <ellipse cx={x} cy={y} rx={20} ry={24} fill="#fff" />
                 <motion.g initial={false} animate={{ x: pupil[0], y: pupil[1] }} transition={{ type: 'spring', stiffness: 200, damping: 20 }}>
-                  <circle cx={x} cy={y + 2} r={9.5} fill={C.ink} />
-                  <circle cx={x - 3.6} cy={y - 2.4} r={3.6} fill="#fff" />
-                  <circle cx={x + 3.4} cy={y + 5.4} r={1.6} fill="#fff" />
+                  <circle cx={x} cy={y + 2} r={10} fill={INK} />
+                  <circle cx={x - 3.8} cy={y - 2.6} r={3.8} fill="#fff" />
+                  <circle cx={x + 3.6} cy={y + 5.6} r={1.7} fill="#fff" />
                 </motion.g>
-                <g clipPath={`url(#sh-eye-${i})`}>
-                  <motion.rect
-                    x={x - 22}
-                    y={y - 24}
-                    width={44}
-                    fill={C.body}
-                    initial={false}
-                    animate={{ height: pose.lid * 46 }}
-                    transition={{ duration: reduce ? 0 : 0.25 }}
-                  />
+                <g clipPath={`url(#ec-${uid}-${i})`}>
+                  <motion.rect x={x - 23} y={y - 26} width={46} fill={C.body} initial={false} animate={{ height: pose.lid * 50 }} transition={tr} />
                   <motion.line
-                    x1={x - 22}
-                    x2={x + 22}
-                    stroke={C.ink}
+                    x1={x - 23}
+                    x2={x + 23}
+                    stroke={INK}
                     strokeWidth={3}
                     initial={false}
-                    animate={{ y1: y - 24 + pose.lid * 46, y2: y - 24 + pose.lid * 46, opacity: pose.lid > 0.05 ? 1 : 0 }}
-                    transition={{ duration: reduce ? 0 : 0.25 }}
+                    animate={{ y1: y - 26 + pose.lid * 50, y2: y - 26 + pose.lid * 50, opacity: pose.lid > 0.05 ? 1 : 0 }}
+                    transition={tr}
                   />
                 </g>
-                <ellipse cx={x} cy={y} rx={19} ry={22} fill="none" stroke={C.ink} strokeWidth={3} />
+                <ellipse cx={x} cy={y} rx={20} ry={24} fill="none" stroke={INK} strokeWidth={3} />
               </motion.g>
             ))}
 
-            {/* brows: the main emotion instrument */}
-            <motion.path initial={false} animate={{ d: pose.browL }} transition={tr} fill="none" stroke={C.ink} strokeWidth={8} strokeLinecap="round" />
-            <motion.path initial={false} animate={{ d: pose.browR }} transition={tr} fill="none" stroke={C.ink} strokeWidth={8} strokeLinecap="round" />
+            <motion.path initial={false} animate={{ d: pose.browL }} transition={tr} fill="none" stroke={INK} strokeWidth={8.5} strokeLinecap="round" />
+            <motion.path initial={false} animate={{ d: pose.browR }} transition={tr} fill="none" stroke={INK} strokeWidth={8.5} strokeLinecap="round" />
+            <motion.path initial={false} animate={{ d: mouthD }} transition={mouthTr} fill={INK} stroke={INK} strokeWidth={3.5} strokeLinejoin="round" />
 
-            {/* mouth */}
-            <motion.path
-              initial={false}
-              animate={{ d: mouthD }}
-              transition={mouthTr}
-              fill={C.ink}
-              stroke={C.ink}
-              strokeWidth={3.5}
-              strokeLinejoin="round"
-            />
-
-            {/* pencil (behind the ear, or in a hand) */}
-            <motion.g initial={false} animate={pencilAt} transition={tr}>
-              <Pencil />
-            </motion.g>
-
-            {/* taqiya with koshkar muiz */}
+            {/* taqiya with koshkar muiz; sways a little */}
             <motion.g
-              animate={reduce ? undefined : { rotate: [-1.4, 1.4] }}
+              animate={reduce ? undefined : { rotate: [-1.3, 1.3] }}
               transition={{ duration: 4.2, repeat: Infinity, repeatType: 'mirror', ease: 'easeInOut' }}
-              style={{ originX: '50%', originY: '100%', transformBox: 'fill-box' }}
+              style={{ originX: '160px', originY: '110px' }}
             >
-              <path d="M 52 96 C 50 28, 190 28, 188 96 C 150 82, 90 82, 52 96 Z" fill={C.hat} stroke={C.ink} strokeWidth={3} strokeLinejoin="round" />
-              <path d="M 57 88 C 92 74, 148 74, 183 88" fill="none" stroke="#fff" strokeWidth={1.4} opacity={0.85} />
+              <g transform="translate(0 -18)">
+              {pose.pencil === 'ear' && (
+                <motion.g initial={false} animate={pencilAt} transition={tr}>
+                  <Pencil />
+                </motion.g>
+              )}
+              <path d="M 82 112 C 80 10, 240 10, 238 112 C 200 94, 120 94, 82 112 Z" fill={C.hat} stroke={INK} strokeWidth={3} strokeLinejoin="round" />
+              <path d="M 87 103 C 125 87, 195 87, 233 103" fill="none" stroke="#fff" strokeWidth={1.4} opacity={0.85} />
               {[
-                [74, 76, -16],
-                [97, 70.5, -7],
-                [120, 68.5, 0],
-                [143, 70.5, 7],
-                [166, 76, 16],
+                [106, 89, -15],
+                [133, 83, -6],
+                [160, 81, 0],
+                [187, 83, 6],
+                [214, 89, 15],
               ].map(([x, y, r], i) => (
-                <use key={i} href="#km" transform={`translate(${x} ${y}) rotate(${r}) scale(0.95)`} />
+                <use key={i} href={`#km-${uid}`} transform={`translate(${x} ${y}) rotate(${r}) scale(1.05)`} />
               ))}
-              <use href="#km" transform="translate(120 52) scale(1.25)" />
+              <use href={`#km-${uid}`} transform="translate(160 54) scale(1.4)" />
+              </g>
             </motion.g>
 
-            {/* sweat drop */}
             <motion.path
               d="M 0 -10 C 4 -4, 7 0, 7 4 A 7 7 0 1 1 -7 4 C -7 0, -4 -4, 0 -10 Z"
               fill="#D7E2F4"
               stroke="#1D3BB3"
               strokeWidth={1.6}
               initial={false}
-              animate={{ opacity: pose.sweat ? 1 : 0, x: 176, y: pose.sweat ? 112 : 104 }}
+              animate={{ opacity: pose.sweat ? 1 : 0, x: 252, y: pose.sweat ? 130 : 120 }}
               transition={{ duration: 0.35 }}
             />
-          </motion.g>
+          </g>
+        </motion.g>
 
-          {/* arms (in front of the body) */}
-          {(['L', 'R'] as const).map((s) => {
-            const d = s === 'L' ? pose.armL : pose.armR
-            const [hx, hy] = s === 'L' ? pose.handL : pose.handR
-            const waving = emotion === 'wave' && s === 'R' && !reduce
-            return (
-              <motion.g
-                key={s}
-                animate={waving ? { rotate: [-7, 9] } : { rotate: 0 }}
-                transition={waving ? { duration: 0.42, repeat: Infinity, repeatType: 'mirror', ease: 'easeInOut' } : { duration: 0.2 }}
-                style={{ originX: s === 'L' ? '48px' : '192px', originY: '170px' }}
-              >
-                <motion.path initial={false} animate={{ d }} transition={tr} fill="none" stroke={C.ink} strokeWidth={17} strokeLinecap="round" />
-                <motion.path initial={false} animate={{ d }} transition={tr} fill="none" stroke={C.shade} strokeWidth={11} strokeLinecap="round" />
-                <motion.circle initial={false} animate={{ cx: hx, cy: hy }} transition={tr} r={10} fill={C.body} stroke={C.ink} strokeWidth={3} />
-              </motion.g>
-            )
-          })}
+        {pose.pencil !== 'ear' && (
+          <motion.g initial={false} animate={pencilAt} transition={tr}>
+            <Pencil />
+          </motion.g>
+        )}
+      </motion.g>
+
+      {desk && (
+        <g className="desk-band">
+          <rect x={-220} y={318} width={760} height={32} fill="var(--desk-edge)" />
+          <path d="M -220 318.5 H 540" stroke="var(--desk-line)" strokeWidth={2} />
         </g>
+      )}
+
+      <motion.g initial={false} animate={jump} transition={{ duration: 0.62, ease: 'easeOut' }}>
+        {arm(pose.armL, handL, 'armL')}
+        {!pose.behindR && arm(pose.armR, handR, 'armR', emotion === 'wave')}
       </motion.g>
     </svg>
   )

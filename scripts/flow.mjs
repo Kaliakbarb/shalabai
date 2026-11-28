@@ -5,7 +5,7 @@ const theme = process.env.T || 'light'
 const task = process.env.TASK || '1'
 const lang = process.env.LANG2 || 'ru'
 const browser = await chromium.launch()
-const ctx = await browser.newContext({ viewport: { width: w, height: w < 500 ? 812 : 900 }, colorScheme: theme })
+const ctx = await browser.newContext({ viewport: { width: w, height: Number(process.env.H || (w < 500 ? 812 : 900)) }, colorScheme: theme })
 const page = await ctx.newPage()
 page.on('pageerror', (e) => console.log('PAGEERROR', e.message))
 page.on('console', (m) => m.type() === 'error' && console.log('CONSOLE', m.text().slice(0, 300)))
