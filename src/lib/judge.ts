@@ -2,6 +2,7 @@ import type { Lang, Task } from '../content/tasks'
 import { aulOn } from './aul'
 import { getHealth, postJson } from './net'
 import { brainJudge, type BrainVerdict } from '../offline-brain'
+import { explanationSim, modelReady } from './ml'
 
 export type VerdictKind = 'convinced' | 'almost' | 'not'
 
@@ -21,7 +22,7 @@ export interface Verdict extends Partial<BrainVerdict> {
  * Error, timeout, no key, offline or «Режим аула» → the offline brain (src/offline-brain).
  */
 export async function judge(lang: Lang, task: Task, explanation: string, attempt: number): Promise<Verdict> {
-  const local = await brainJudge(lang, task, explanation, attempt)
+  const local = await brainJudge(lang, task, explanation, attempt, modelReady() ? { similarity: explanationSim } : {})
   const h = getHealth()
   if (h.online && h.llm && !aulOn()) {
     try {

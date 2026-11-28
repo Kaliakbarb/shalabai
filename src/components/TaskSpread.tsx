@@ -252,7 +252,7 @@ export default function TaskSpread(props: Props) {
     onJudged?.(v)
     if (v.verdict === 'convinced') return finale(v)
     setPhase('explain')
-    setEmotion(v.intent === 'rude' ? 'smug' : v.verdict === 'almost' ? 'think' : 'argue')
+    setEmotion(v.intent === 'rude' || v.intent === 'agrees' ? 'smug' : v.verdict === 'almost' ? 'think' : 'argue')
     if (attempts.current % 2 === 0 && v.verdict === 'not') {
       setHint(task.hint)
       await say(task.hint, clip('hint'), !clipPrefix)
@@ -264,8 +264,14 @@ export default function TaskSpread(props: Props) {
     setPhase('final')
     setHint(null)
     setEmotion('oops')
-    const line = v.source === 'llm' && v.reply ? v.reply : v.reply && v.matched.length ? v.reply : task.concede
-    void say(line, v.source === 'llm' || line !== task.concede ? v.clip : clip('concede'), v.source === 'llm')
+    if (v.source === 'llm' && v.reply) void say(v.reply, undefined, true)
+    else {
+      // «Ты сказал "суббота" и "8:45". Убедил!» for a beat, then the voiced concession
+      if (v.reply) setBubble(v.reply)
+      void wait(v.reply ? 1300 : 0).then(() => {
+        if (alive.current) void say(task.concede, clip('concede'), !clipPrefix)
+      })
+    }
     const st = makeStage(inkEl.current!)
     scrollToEl(answerEl.current)
     showPen(st, true)

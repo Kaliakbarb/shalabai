@@ -1,0 +1,17 @@
+[
+  { "task": "t1", "text": "Ты неправ", "verdict": "not", "intent": "just_wrong" },
+  { "task": "t1", "text": "45 минут", "verdict": "almost", "intent": "answer_only" },
+  { "task": "t1", "text": "Сегодня суббота, а в субботу автобус в 8:45, ждать 45 минут", "verdict": "convinced", "intent": "reason" },
+  { "task": "t1", "text": "Не будни, а суббота! Автобус в восемь сорок пять", "verdict": "convinced", "intent": "reason" },
+  { "task": "t1", "text": "суббота", "verdict": "almost", "intent": "reason" },
+  { "task": "t1", "text": "не знаю", "verdict": "not", "intent": "idk" },
+  { "task": "t2", "text": "Это рассада, для неё доза вдвое меньше, значит половина ложки", "verdict": "convinced", "intent": "reason" },
+  { "task": "t2", "text": "половину ложки", "verdict": "almost", "intent": "answer_only" },
+  { "task": "t2", "text": "ты дурак", "verdict": "not", "intent": "rude" },
+  { "task": "t2", "text": "Одна ложка на 10 литров, всё верно", "verdict": "not", "intent": "agrees" },
+  { "task": "t2", "text": "Для рассады дозу уменьшают в два раза", "verdict": "convinced", "intent": "reason" },
+  { "task": "t3", "text": "Машина едет только на Абая и Байтурсынова, а Сейфуллина берёт воду у колонки возле школы", "verdict": "convinced", "intent": "reason" },
+  { "task": "t3", "text": "У колонки", "verdict": "almost", "intent": "answer_only" },
+  { "task": "t3", "text": "Сегодня хорошая погода", "verdict": "not", "intent": "off_topic" },
+  { "task": "t3", "text": "Жители остальных улиц берут воду у колонки", "verdict": "convinced", "intent": "reason" }
+]

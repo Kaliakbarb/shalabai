@@ -1,3 +1,6 @@
+import type { Concept, WrongConcept } from '../offline-brain/concepts'
+import { CONCEPTS } from './concepts'
+
 export type Lang = 'ru' | 'kk'
 export type Skill = 'locate' | 'integrate' | 'evaluate'
 
@@ -13,6 +16,14 @@ export interface Task {
   hint: string
   concede: string
   keywords: string[]
+  /** offline brain: what a good explanation mentions (normalised + stemmed variants) */
+  concepts?: Concept[]
+  /** what supports Shalabai's mistake */
+  wrongConcepts?: WrongConcept[]
+  /** short questions for an "almost" verdict, in this task's language */
+  ask?: { answer: string; evidence: string }
+  /** reference explanations for the e5 second opinion */
+  refs?: string[]
 }
 
 export interface TaskPair {
@@ -156,6 +167,17 @@ export const TASKS: TaskPair[] = [
     },
   },
 ]
+
+// attach the offline-brain data to both languages of every task
+for (const p of TASKS) {
+  const c = CONCEPTS[p.id]
+  if (!c) continue
+  for (const lang of ['ru', 'kk'] as const) {
+    p[lang].concepts = c.concepts
+    p[lang].wrongConcepts = c.wrong
+    p[lang].ask = c.ask[lang]
+  }
+}
 
 export const LINES: Record<Lang, Record<'greet' | 'miss' | 'reading' | 'final', string>> = {
   ru: {

@@ -1,0 +1,17 @@
+[
+  { "task": "t1", "text": "Сен қателестің", "verdict": "not", "intent": "just_wrong" },
+  { "task": "t1", "text": "45 минут", "verdict": "almost", "intent": "answer_only" },
+  { "task": "t1", "text": "Бүгін сенбі, сенбіде автобус 8:45-те, 45 минут күтеді", "verdict": "convinced", "intent": "reason" },
+  { "task": "t1", "text": "Жұмыс күні емес, бүгін сенбі. Автобус сегіз қырық бесте", "verdict": "convinced", "intent": "reason" },
+  { "task": "t1", "text": "сенбі", "verdict": "almost", "intent": "reason" },
+  { "task": "t1", "text": "білмеймін", "verdict": "not", "intent": "idk" },
+  { "task": "t2", "text": "Бұл көшет, көшетке екі есе аз, яғни жарты қасық", "verdict": "convinced", "intent": "reason" },
+  { "task": "t2", "text": "жарты қасық", "verdict": "almost", "intent": "answer_only" },
+  { "task": "t2", "text": "сен ақымақсың", "verdict": "not", "intent": "rude" },
+  { "task": "t2", "text": "10 литрге 1 қасық, бәрі дұрыс", "verdict": "not", "intent": "agrees" },
+  { "task": "t2", "text": "Көшет үшін мөлшерді екі есе азайту керек", "verdict": "convinced", "intent": "reason" },
+  { "task": "t3", "text": "Көлік тек Абай мен Байтұрсыновқа барады, Сейфуллин көшесі суды мектеп жанындағы колонкадан алады", "verdict": "convinced", "intent": "reason" },
+  { "task": "t3", "text": "колонкадан", "verdict": "almost", "intent": "answer_only" },
+  { "task": "t3", "text": "Бүгін ауа райы жақсы", "verdict": "not", "intent": "off_topic" },
+  { "task": "t3", "text": "Басқа көшелердің тұрғындары колонкадан алады", "verdict": "convinced", "intent": "reason" }
+]
