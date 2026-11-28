@@ -3,6 +3,7 @@ import { LINES, type Lang, type Task, type Skill } from '../content/tasks'
 import { DICT } from '../i18n'
 import { speak, stopSpeech } from '../lib/audio'
 import { postJson } from '../lib/net'
+import { generateOffline } from '../offline-brain/generate'
 import Shalabai, { type Emotion } from './Shalabai'
 import TaskSpread from './TaskSpread'
 import { Bubble } from './bits'
@@ -18,28 +19,46 @@ export default function OwnText({ lang, name, online, llm }: { lang: Lang; name:
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState<string | null>(null)
   const [task, setTask] = useState<(Task & { skill: Skill }) | null>(null)
+  const [byBrain, setByBrain] = useState(false)
   const [emotion, setEmotion] = useState<Emotion>('idle')
   const [bubble, setBubble] = useState<string | null>(null)
   const sway = useRef<number>(0)
   useEffect(() => () => stopSpeech(), [])
 
+  const offline = () => {
+    const r = generateOffline(text, lang)
+    if (r.ok) {
+      setTask(r.task)
+      setByBrain(true)
+    } else {
+      setErr(r.reason)
+      setEmotion('oops')
+      setBubble(r.reason)
+    }
+  }
+
   const go = async () => {
     setErr(null)
-    if (!navigator.onLine || !online) return setErr(t.ownOffline)
-    if (text.trim().split(/[.!?…]+\s/).length < 3) return setErr(t.ownShort)
+    if (text.trim().length < 40) return setErr(t.ownShort)
     setBusy(true)
     setEmotion('think')
     setBubble(LINES[lang].reading)
     void speak(lang, LINES[lang].reading, 'reading', { live: false })
     try {
+      if (!navigator.onLine || !online || !llm) {
+        // no AI: the offline brain makes the task right here
+        await new Promise((r) => setTimeout(r, 900))
+        stopSpeech()
+        offline()
+        return
+      }
       const r = await postJson<{ task: Task & { skill: Skill } }>('/api/generate', { lang, text }, 30000)
       stopSpeech()
       setTask(r.task)
-    } catch (e) {
-      const st = (e as { status?: number }).status
-      setErr(st === 503 ? t.ownNoKey : st === 400 ? t.ownShort : t.ownFail)
-      setEmotion('oops')
-      setBubble(null)
+      setByBrain(false)
+    } catch {
+      stopSpeech()
+      offline()
     } finally {
       setBusy(false)
       clearInterval(sway.current)
@@ -56,6 +75,7 @@ export default function OwnText({ lang, name, online, llm }: { lang: Lang; name:
         number="★"
         pages={[12, 13]}
         onSolved={() => {}}
+        judgedNote={byBrain ? t.ownByBrain : undefined}
         onNext={() => {
           setTask(null)
           setEmotion('idle')
@@ -65,7 +85,6 @@ export default function OwnText({ lang, name, online, llm }: { lang: Lang; name:
       />
     )
 
-  const offline = !online
   return (
     <>
       <div className="notebook">
@@ -86,16 +105,16 @@ export default function OwnText({ lang, name, online, llm }: { lang: Lang; name:
             </svg>
           </button>
         </div>
-        {(err || offline) && (
+        {err && (
           <p className="note-red" role="status" style={{ marginTop: 18 }}>
-            {err || t.ownOffline}
+            {err}
           </p>
         )}
         <div className="page-num">12</div>
       </div>
       <div className="page right">
         <p className="classwork">{t.classwork}</p>
-        {!llm && online && !err && <p className="note-pencil" style={{ marginTop: 20 }}>{t.ownNoKey}</p>}
+        {!llm && !err && <p className="note-pencil" style={{ marginTop: 20 }}>{t.ownBrain}</p>}
         <div className="page-num">13</div>
       </div>
       </div>

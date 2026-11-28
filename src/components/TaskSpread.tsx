@@ -48,6 +48,8 @@ interface Props {
   rightRef?: React.RefObject<HTMLDivElement | null>
   /** reported up so the desk (judge note) can react */
   onJudged?: (v: Verdict) => void
+  /** small pencil note under the title (e.g. who made this task) */
+  judgedNote?: string
 }
 
 type Phase = 'answer' | 'find' | 'explain' | 'judging' | 'final' | 'done'
@@ -321,6 +323,7 @@ export default function TaskSpread(props: Props) {
             </div>
             <h1 className="task-title">{task.title}</h1>
           </div>
+          {props.judgedNote && <div className="judged-by" style={{ marginTop: -8, marginBottom: 6 }}>{props.judgedNote}</div>}
           <ol className={`sentences${findable ? ' pickable' : ''}`}>
             {task.sentences.map((s, i) => (
               <li
