@@ -4,6 +4,8 @@ import { DICT } from '../i18n'
 import { loadName, loadProgress } from '../lib/progress'
 import { loadClass, type ClassStudent } from '../lib/classbook'
 import PrepareOffline from './PrepareOffline'
+import { ScanQr } from './QrJournal'
+import { useState } from 'react'
 
 const DEMO: ClassStudent[] = [
   { name: 'Айгерім Б.', marks: { locate: 5, integrate: 4, evaluate: 3 } },
@@ -43,6 +45,7 @@ export default function Journal({ lang }: { lang: Lang }) {
   const progress = loadProgress()
   const mine = TASKS.map((x) => progress[x.id]).filter(Boolean)
   const me = loadName()
+  const [, bump] = useState(0)
   const real = loadClass()
   return (
     <div className="notebook journal">
@@ -113,6 +116,7 @@ export default function Journal({ lang }: { lang: Lang }) {
           </p>
         )}
         <div className="journal-tools">
+          <ScanQr lang={lang} onAdded={() => bump((x) => x + 1)} />
           <PrepareOffline lang={lang} />
         </div>
         <div className="page-num">11</div>

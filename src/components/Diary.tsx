@@ -5,6 +5,7 @@ import { DICT, todayLabel } from '../i18n'
 import { speak, stopSpeech } from '../lib/audio'
 import Shalabai, { type Emotion } from './Shalabai'
 import { Bubble } from './bits'
+import { GiveQr } from './QrJournal'
 
 export default function Diary({ lang, name, onAgain, onOwn, onMore }: { lang: Lang; name: string; onAgain: () => void; onOwn: () => void; onMore?: () => void }) {
   const t = DICT[lang]
@@ -76,6 +77,7 @@ export default function Diary({ lang, name, onAgain, onOwn, onMore }: { lang: La
           <button className="sticker" onClick={onAgain}>
             {t.again}
           </button>
+          <GiveQr lang={lang} name={name} />
           <button className="sticker yellow" onClick={onOwn}>
             {t.ownText}
           </button>

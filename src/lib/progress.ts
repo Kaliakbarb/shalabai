@@ -54,7 +54,7 @@ export function saveName(n: string) {
 }
 
 /** quality of one solved task: 1 for a clean solve, lower with failed explanations and misses */
-const quality = (r: TaskResult) => (r.done ? 1 / (1 + Math.max(0, r.attempts - 1) * 0.5 + r.wrongClicks * 0.25) : 0)
+export const quality = (r: TaskResult) => (r.done ? 1 / (1 + Math.max(0, r.attempts - 1) * 0.5 + r.wrongClicks * 0.25) : 0)
 
 /** success share per skill (0..1) over that skill's tasks */
 export function skillScores(tasks: { id: string; skill: Skill }[], progress: Record<string, TaskResult>): Record<Skill, number> {
