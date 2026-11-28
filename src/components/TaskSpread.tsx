@@ -163,14 +163,16 @@ export default function TaskSpread(props: Props) {
   /* --- Shalabai answers: voice + blue handwriting in sync --- */
   useEffect(() => {
     alive.current = true
+    // a per-run flag: StrictMode runs effects twice, and a stale run must never touch the phase
+    let live = true
     let typer = 0
     ;(async () => {
       await wait(450)
-      if (!alive.current) return
+      if (!live) return
       setEmotion('smug')
       setMarker(true)
       const sp = await speak(lang, task.shalabai, clip('shalabai'), { live: !clipPrefix })
-      if (!alive.current) return
+      if (!live) return
       const total = task.shalabai.length
       const ms = Math.max(800, sp.duration * 1000 * 0.9)
       const t0 = performance.now()
@@ -180,12 +182,13 @@ export default function TaskSpread(props: Props) {
         if (k >= 1) clearInterval(typer)
       }, 40)
       await sp.ended
-      if (!alive.current) return
+      if (!live) return
       setShown(total)
-      setPhase('find')
+      setPhase((ph) => (ph === 'answer' ? 'find' : ph))
       void sfx('lift')
     })()
     return () => {
+      live = false
       alive.current = false
       clearInterval(typer)
       stopSpeech()
