@@ -11,7 +11,7 @@ await p.goto(url, { waitUntil: 'load' })
 let cached = 0
 for (let i = 0; i < 30 && cached < 40; i++) {
   await p.waitForTimeout(1000)
-  cached = await p.evaluate(async () => { const c = await caches.open('shalabai-v4'); return (await c.keys()).length })
+  cached = await p.evaluate(async () => { let n = 0; for (const k of await caches.keys()) n += (await (await caches.open(k)).keys()).length; return n })
 }
 await p.waitForFunction(() => !!navigator.serviceWorker.controller, null, { timeout: 15000 })
 console.log('sw active | cached entries:', cached)

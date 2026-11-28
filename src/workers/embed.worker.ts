@@ -9,7 +9,12 @@ let extractor: Promise<FeatureExtractionPipeline> | null = null
 
 function load() {
   if (!extractor) {
-    extractor = pipeline('feature-extraction', MODEL, { dtype: 'q8' }) as Promise<FeatureExtractionPipeline>
+    extractor = pipeline('feature-extraction', MODEL, {
+      dtype: 'q8',
+      progress_callback: (p: { status?: string; file?: string; loaded?: number; total?: number }) => {
+        if (p.status === 'progress') postMessage({ type: 'progress', file: p.file, loaded: p.loaded, total: p.total })
+      },
+    }) as Promise<FeatureExtractionPipeline>
     extractor.then(
       () => postMessage({ type: 'ready' }),
       (e) => {

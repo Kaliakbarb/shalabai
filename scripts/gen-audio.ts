@@ -13,6 +13,7 @@ import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { TASKS, LINES, clipId, type Lang, type LineField } from '../src/content/tasks'
 import { VOICE } from '../server/voice'
+import { BANK, VOICED_KEYS } from '../src/offline-brain/replies'
 
 const args = process.argv.slice(2)
 const arg = (k: string) => {
@@ -22,6 +23,7 @@ const arg = (k: string) => {
 const dry = args.includes('--dry')
 const langs = (arg('--lang') ? [arg('--lang')] : ['ru', 'kk']) as Lang[]
 const only = arg('--only')?.split(',')
+const bank = args.includes('--bank')
 
 function key(): string {
   if (process.env.ELEVENLABS_API_KEY) return process.env.ELEVENLABS_API_KEY
@@ -33,6 +35,11 @@ function key(): string {
 
 export function allLines(lang: Lang): { id: string; text: string }[] {
   const out: { id: string; text: string }[] = []
+  if (bank) {
+    // offline-brain reply bank (no substitutions) — cheaper flash model, see DECISIONS.md
+    for (const k of VOICED_KEYS) BANK[k][lang].forEach((text, i) => out.push({ id: `bank.${k}.${i}`, text }))
+    return out
+  }
   for (const k of Object.keys(LINES[lang]) as (keyof (typeof LINES)['ru'])[]) out.push({ id: k, text: LINES[lang][k] })
   const fields: LineField[] = ['shalabai', 'argue', 'hint', 'concede']
   for (const t of TASKS) for (const f of fields) out.push({ id: clipId(t.id, f), text: t[lang][f] })
@@ -45,7 +52,7 @@ async function tts(text: string, lang: Lang): Promise<Buffer> {
   const res = await fetch(`https://api.elevenlabs.io/v1/text-to-speech/${v.voiceId}?output_format=mp3_44100_64`, {
     method: 'POST',
     headers: { 'xi-api-key': key(), 'Content-Type': 'application/json', Accept: 'audio/mpeg' },
-    body: JSON.stringify({ text, model_id: v.staticModel, voice_settings: v.settings, language_code: v.languageCode }),
+    body: JSON.stringify({ text, model_id: bank ? v.liveModel : v.staticModel, voice_settings: v.settings, language_code: v.languageCode }),
   })
   if (!res.ok) throw new Error(`${res.status} ${await res.text()}`)
   return Buffer.from(await res.arrayBuffer())

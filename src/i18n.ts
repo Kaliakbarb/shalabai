@@ -85,6 +85,15 @@ const ru = {
   checkedByLabel: 'Проверил(а):',
   coverOpen: 'Открыть тетрадь',
   prepare: 'Подготовить к уроку без интернета',
+  qrAdded: 'по QR',
+  qrGive: 'Сдать учителю',
+  qrScan: 'Сканировать QR',
+  qrHint: 'Покажи этот код учителю: он отсканирует его в журнале.',
+  qrScanning: 'Наведи камеру на QR из дневника ученика',
+  qrDone: (n: string) => `Добавлен ученик: ${n}`,
+  qrFail: 'Не получилось прочитать QR. Попробуй ещё раз.',
+  qrNoCam: 'Камера недоступна.',
+  close: 'Закрыть',
 }
 
 type Dict = typeof ru
@@ -174,6 +183,15 @@ const kk: Dict = {
   checkedByLabel: 'Тексерген:',
   coverOpen: 'Дәптерді ашу',
   prepare: 'Сабаққа интернетсіз дайындау',
+  qrAdded: 'QR арқылы',
+  qrGive: 'Мұғалімге тапсыру',
+  qrScan: 'QR сканерлеу',
+  qrHint: 'Бұл кодты мұғалімге көрсет: ол журналда сканерлейді.',
+  qrScanning: 'Камераны оқушы күнделігіндегі QR-ға бағытта',
+  qrDone: (n: string) => `Оқушы қосылды: ${n}`,
+  qrFail: 'QR оқылмады. Тағы байқап көр.',
+  qrNoCam: 'Камера қолжетімсіз.',
+  close: 'Жабу',
 }
 
 export const DICT: Record<Lang, Dict> = { ru, kk }

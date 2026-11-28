@@ -9,6 +9,16 @@ let failed = false
 let seq = 0
 const pending = new Map<number, (v: number[][] | null) => void>()
 const readyLs = new Set<() => void>()
+const progressLs = new Set<(p: number) => void>()
+const fileProgress = new Map<string, [number, number]>()
+/** 0..1 over all model files */
+export const onModelProgress = (l: (p: number) => void) => {
+  progressLs.add(l)
+  return () => {
+    progressLs.delete(l)
+  }
+}
+export const modelFailed = () => failed
 
 export function startModel() {
   if (worker || failed) return
@@ -20,7 +30,16 @@ export function startModel() {
   }
   worker.onmessage = (e) => {
     const m = e.data
-    if (m.type === 'ready') {
+    if (m.type === 'progress') {
+      fileProgress.set(m.file, [m.loaded || 0, m.total || 0])
+      let a = 0
+      let b = 0
+      fileProgress.forEach(([l, t]) => {
+        a += l
+        b += t
+      })
+      progressLs.forEach((l) => l(b ? a / b : 0))
+    } else if (m.type === 'ready') {
       ready = true
       readyLs.forEach((l) => l())
     } else if (m.type === 'result') {
