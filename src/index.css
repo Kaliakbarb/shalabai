@@ -1049,6 +1049,35 @@ button {
   left: 18%;
 }
 
+.cover-decor {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.decor-pen {
+  position: absolute;
+  left: 9%;
+  bottom: 18%;
+  width: 150px;
+  height: 30px;
+  transform: rotate(-58deg) scale(1.3);
+}
+.decor-pen .desk-pen {
+  position: static;
+}
+.decor-eraser {
+  position: absolute;
+  left: 16%;
+  top: 22%;
+  rotate: 14deg;
+}
+.decor-ruler {
+  position: absolute;
+  right: 6%;
+  bottom: 12%;
+  rotate: -8deg;
+}
+
 /* ===================================================== other notebook pages */
 .page-title {
   font-weight: 900;
@@ -1235,8 +1264,19 @@ button {
     padding: 8px 12px 6px;
   }
   .desk-item span,
-  .judge-note {
+  .judge-note,
+  .cover-decor {
     display: none;
+  }
+  .desk-top {
+    justify-content: space-between;
+  }
+  .desk-top .grow {
+    display: none;
+  }
+  .sticker-round {
+    width: 44px;
+    height: 44px;
   }
   .aul-label {
     font-size: 19px;

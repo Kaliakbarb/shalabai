@@ -5,6 +5,7 @@ import { DICT } from '../i18n'
 import { speak, stopSpeech, unlockAudio } from '../lib/audio'
 import Shalabai, { KoshkarMuiz, type Emotion } from './Shalabai'
 import { Bubble, PaperTexture } from './bits'
+import { DeskPen } from './DeskObjects'
 
 interface Props {
   lang: Lang
@@ -42,7 +43,23 @@ export default function Cover({ lang, name, onName, onStart }: Props) {
   }
 
   return (
-    <main className="cover-stage" onPointerDownCapture={() => void greet()} onKeyDownCapture={() => void greet()}>
+    <main className="cover-stage" onPointerDownCapture={() => void greet()} onKeyDownCapture={() => void greet()} onFocusCapture={() => void greet()}>
+      {/* things lying on the desk around the closed notebook */}
+      <div className="cover-decor" aria-hidden="true">
+        <div className="decor-pen">
+          <DeskPen lifted={false} />
+        </div>
+        <svg className="decor-eraser obj" width="86" height="46" viewBox="0 0 64 34">
+          <rect x="2" y="5" width="38" height="24" rx="4" fill="#D92B21" stroke="#14203F" strokeWidth="2" />
+          <rect x="36" y="5" width="26" height="24" rx="4" fill="#1D3BB3" stroke="#14203F" strokeWidth="2" />
+        </svg>
+        <svg className="decor-ruler obj" viewBox="0 0 300 40" width="300" height="40">
+          <rect x="1" y="3" width="298" height="34" rx="3" fill="#FFE58A" stroke="#14203F" strokeWidth="2" />
+          {Array.from({ length: 29 }).map((_, k) => (
+            <path key={k} d={`M ${10 + k * 10} 3 V ${k % 5 === 0 ? 15 : 10}`} stroke="#14203F" strokeWidth={k % 5 === 0 ? 1.6 : 1} />
+          ))}
+        </svg>
+      </div>
       <div className="cover-wrap">
         <motion.div
           className="cover-peek"
