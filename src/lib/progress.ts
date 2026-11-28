@@ -52,3 +52,25 @@ export function saveName(n: string) {
     /* ignore */
   }
 }
+
+/** quality of one solved task: 1 for a clean solve, lower with failed explanations and misses */
+const quality = (r: TaskResult) => (r.done ? 1 / (1 + Math.max(0, r.attempts - 1) * 0.5 + r.wrongClicks * 0.25) : 0)
+
+/** success share per skill (0..1) over that skill's tasks */
+export function skillScores(tasks: { id: string; skill: Skill }[], progress: Record<string, TaskResult>): Record<Skill, number> {
+  const out = { locate: 0, integrate: 0, evaluate: 0 } as Record<Skill, number>
+  for (const sk of Object.keys(out) as Skill[]) {
+    const ts = tasks.filter((t) => t.skill === sk)
+    out[sk] = ts.length ? ts.reduce((s, t) => s + (progress[t.id] ? quality(progress[t.id]) : 0), 0) / ts.length : 1
+  }
+  return out
+}
+
+/** adaptivity: the next task is an unsolved one of the weakest skill (ties → task order) */
+export function pickNext(tasks: { id: string; skill: Skill }[], progress: Record<string, TaskResult>, current: number): number {
+  const sc = skillScores(tasks, progress)
+  const open = tasks.map((t, i) => ({ t, i })).filter(({ t, i }) => !progress[t.id]?.done && i !== current)
+  if (!open.length) return -1
+  open.sort((a, b) => sc[a.t.skill] - sc[b.t.skill] || a.i - b.i)
+  return open[0].i
+}

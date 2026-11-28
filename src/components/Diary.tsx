@@ -1,12 +1,12 @@
 import { useEffect, useState } from 'react'
 import { motion, useReducedMotion } from 'framer-motion'
-import { LINES, TASKS, type Lang } from '../content/tasks'
+import { LINES, type Lang } from '../content/tasks'
 import { DICT, todayLabel } from '../i18n'
 import { speak, stopSpeech } from '../lib/audio'
 import Shalabai, { type Emotion } from './Shalabai'
 import { Bubble } from './bits'
 
-export default function Diary({ lang, name, onAgain, onOwn }: { lang: Lang; name: string; onAgain: () => void; onOwn: () => void }) {
+export default function Diary({ lang, name, onAgain, onOwn, onMore }: { lang: Lang; name: string; onAgain: () => void; onOwn: () => void; onMore?: () => void }) {
   const t = DICT[lang]
   const reduce = useReducedMotion()
   const [emotion, setEmotion] = useState<Emotion>('happy')
@@ -44,7 +44,7 @@ export default function Diary({ lang, name, onAgain, onOwn }: { lang: Lang; name
             </tr>
           </thead>
           <tbody>
-            {TASKS.map((x, i) => (
+            {(['locate', 'integrate', 'evaluate'] as const).map((sk) => ({ id: sk, skill: sk })).map((x, i) => (
               <tr key={x.id}>
                 <td>{t.skillName[x.skill]}</td>
                 <td className="g">
@@ -68,7 +68,12 @@ export default function Diary({ lang, name, onAgain, onOwn }: { lang: Lang; name
       <div className="page right">
         <p className="classwork">{t.diaryTitle}</p>
         <div className="done-row" style={{ marginTop: 18 }}>
-          <button className="sticker blue" onClick={onAgain}>
+          {onMore && (
+            <button className="sticker blue" onClick={onMore}>
+              {t.moreTasks}
+            </button>
+          )}
+          <button className="sticker" onClick={onAgain}>
             {t.again}
           </button>
           <button className="sticker yellow" onClick={onOwn}>

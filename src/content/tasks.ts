@@ -1,5 +1,6 @@
 import type { Concept, WrongConcept } from '../offline-brain/concepts'
 import { CONCEPTS } from './concepts'
+import { MORE_CONCEPTS, MORE_TASKS } from './tasks2'
 
 export type Lang = 'ru' | 'kk'
 export type Skill = 'locate' | 'integrate' | 'evaluate'
@@ -168,9 +169,11 @@ export const TASKS: TaskPair[] = [
   },
 ]
 
+TASKS.push(...MORE_TASKS)
+
 // attach the offline-brain data to both languages of every task
 for (const p of TASKS) {
-  const c = CONCEPTS[p.id]
+  const c = CONCEPTS[p.id] ?? MORE_CONCEPTS[p.id]
   if (!c) continue
   for (const lang of ['ru', 'kk'] as const) {
     p[lang].concepts = c.concepts

@@ -41,9 +41,15 @@ export function analyse(text: string, lang: Lang): StemTok[] {
   return normalizeTokens(text, lang).map((x) => ({ ...x, st: stem(x.t, lang) }))
 }
 
-const NEG_BEFORE: Record<Lang, Set<string>> = {
-  ru: new Set(['не', 'нет', 'ни', 'нету']),
-  kk: new Set(['не', 'нет']),
+/** negation word → how many tokens ahead it reaches («нет» usually means "no", so only the next word) */
+const NEG_BEFORE: Record<Lang, Map<string, number>> = {
+  ru: new Map([
+    ['не', 2],
+    ['ни', 2],
+    ['нет', 1],
+    ['нету', 1],
+  ]),
+  kk: new Map([['не', 1]]),
 }
 const NEG_AFTER: Record<Lang, Set<string>> = {
   ru: new Set([]),
@@ -82,7 +88,10 @@ function findVariant(toks: StemTok[], vt: string[]): number[] {
 }
 
 function negatedAt(toks: StemTok[], i: number, len: number, lang: Lang): boolean {
-  for (let k = Math.max(0, i - 2); k < i; k++) if (NEG_BEFORE[lang].has(toks[k].t)) return true
+  for (let k = Math.max(0, i - 2); k < i; k++) {
+    const reach = NEG_BEFORE[lang].get(toks[k].t)
+    if (reach && i - k <= reach) return true
+  }
   for (let k = i + len; k < Math.min(toks.length, i + len + 2); k++) if (NEG_AFTER[lang].has(toks[k].t)) return true
   return false
 }

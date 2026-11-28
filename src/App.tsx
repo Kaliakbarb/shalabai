@@ -9,7 +9,7 @@ import OwnText from './components/OwnText'
 import Journal from './components/Journal'
 import { AulSwitch, DeskGrain, DeskItem, Eraser, Lamp, LangStickers, Ruler, Speaker } from './components/DeskObjects'
 import { mutedStore, prefetchClips, setMuted, stopSpeech, unlockAudio } from './lib/audio'
-import { loadName, loadProgress, resetProgress, saveName, saveResult } from './lib/progress'
+import { loadName, loadProgress, pickNext, resetProgress, saveName, saveResult } from './lib/progress'
 import { useHealth } from './lib/net'
 import { startModel } from './lib/ml'
 import { setAul, useAul } from './lib/aul'
@@ -131,14 +131,11 @@ export default function App() {
 
   const task = TASKS[taskIdx]
   const done = TASKS.map((x) => !!progress[x.id]?.done)
-  const nextIdx = () => {
-    for (let k = 1; k <= TASKS.length; k++) {
-      const i = (taskIdx + k) % TASKS.length
-      if (!done[i]) return i
-    }
-    return -1
-  }
-  const allDone = done.every(Boolean)
+  const nextIdx = () => pickNext(TASKS, progress, taskIdx)
+  /** the diary opens once every skill has a solved task (and again at the very end) */
+  const skillsCovered = (['locate', 'integrate', 'evaluate'] as const).every((sk) => TASKS.some((x) => x.skill === sk && progress[x.id]?.done))
+  const [diaryShown, setDiaryShown] = useState(false)
+  const wantDiary = (skillsCovered && !diaryShown) || nextIdx() < 0
   const judgeIsAi = health.online && health.llm && !aul
 
   const top = (
@@ -196,10 +193,12 @@ export default function App() {
               onNext={() => {
                 stopSpeech()
                 const n = nextIdx()
-                if (n < 0) void turnPage(() => setScreen('diary'))
-                else void turnPage(() => setTaskIdx(n))
+                if (wantDiary) {
+                  setDiaryShown(true)
+                  void turnPage(() => setScreen('diary'))
+                } else if (n >= 0) void turnPage(() => setTaskIdx(n))
               }}
-              nextLabel={allDone || nextIdx() < 0 ? t.toDiary : t.next}
+              nextLabel={wantDiary ? t.toDiary : t.next}
             />
           )}
           {screen === 'diary' && (
@@ -213,6 +212,14 @@ export default function App() {
                 go('book')
               }}
               onOwn={() => go('own')}
+              onMore={
+                nextIdx() >= 0
+                  ? () => {
+                      setTaskIdx(nextIdx())
+                      go('book')
+                    }
+                  : undefined
+              }
             />
           )}
           {screen === 'own' && <OwnText key={lang} lang={lang} name={name} online={health.online && !aul} llm={health.llm && !aul} />}
